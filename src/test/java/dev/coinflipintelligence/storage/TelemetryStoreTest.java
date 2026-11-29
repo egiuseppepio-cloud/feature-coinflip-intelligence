@@ -197,4 +197,26 @@ class TelemetryStoreTest {
             assertEquals(1, store.countGames());
         }
     }
+    @Test
+    void playerHistoryProjectionIncludesOnlyCompletedGameChannelResultsInRequestedSession() throws Exception {
+        try (TelemetryStore store = new TelemetryStore(temp.resolve("player-history.sqlite"))) {
+            String session = store.startSession("local-test");
+            String otherSession = store.startSession("other-test");
+            store.saveGame(new CoinFlipGame("valid", session, "COMPLETED", 10L, 10L,
+                    "game", "$1K", null, "Winner", "selofy", null, 10L, 1));
+            store.saveGame(new CoinFlipGame("chat", session, "COMPLETED", 20L, 20L,
+                    "chat", "$1K", null, "Winner", "selofy", null, 20L, 1));
+            store.saveGame(new CoinFlipGame("incomplete", session, "INCOMPLETE", 30L, 30L,
+                    "game", "$1K", null, "Winner", "selofy", null, 30L, 1));
+            store.saveGame(new CoinFlipGame("other-session", otherSession, "COMPLETED", 40L, 40L,
+                    "game", "$1K", null, "Winner", "selofy", null, 40L, 1));
+
+            var eligible = store.loadCompletedGamesForSession(session);
+            assertEquals(1, eligible.size());
+            assertEquals("valid", eligible.get(0).gameId());
+            assertEquals(java.util.List.of("selofy", "Winner"), store.loadPlayerNamesForSession(session));
+            assertTrue(store.loadCompletedGamesForSession(null).isEmpty());
+        }
+    }
+
 }

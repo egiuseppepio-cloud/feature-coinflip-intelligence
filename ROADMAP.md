@@ -270,6 +270,8 @@ Non derivare un campo dall'altro senza una regola documentata e testata.
 
 ### 5.4 Player Streak Intelligence
 
+**Implementazione iniziale presente nel branch (in attesa di CI e test client reale):** comandi locali `/coinflipintel players` e `/coinflipintel player <nickname>`, proiezione session-scoped dai soli match COMPLETED con winner/opponent e source `game`, analyzer W/L, serie corrente/massime, avversari distinti e avviso su timestamp coincidenti. Non aggrega le tre finestre/client. La copertura non sostituisce la validazione runtime del messaggio BoxPvP.
+
 Specifiche complete: [PLAYER_STREAK_INTELLIGENCE.md](PLAYER_STREAK_INTELLIGENCE.md).
 
 - Analizzare streak WIN/LOSS separatamente dagli outcome HEADS/TAILS.
