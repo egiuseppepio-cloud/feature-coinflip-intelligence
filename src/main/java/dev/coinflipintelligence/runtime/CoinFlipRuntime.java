@@ -64,7 +64,10 @@ public final class CoinFlipRuntime {
         try {
             if (store != null) store.saveEvent(sessionId, event);
             Optional<CoinFlipOutcome> result = tracker.accept(event.payload());
-            if (result.isPresent() && store != null) store.saveResult(event, result.get());
+            if (result.isPresent()) {
+                if (store != null) store.saveResult(event, result.get());
+                tracker.markCompleted();
+            }
         } catch (SQLException exception) {
             dev.coinflipintelligence.CoinFlipIntelligenceClient.LOGGER.error("Unable to persist CoinFlip observation", exception);
         }
