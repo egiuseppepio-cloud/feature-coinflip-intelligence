@@ -1,67 +1,93 @@
 # AGGIORNAMENTO CORRENTE — 29 novembre 2026
 
-> **Questo aggiornamento prevale sulle informazioni storiche della 0.1.1 riportate nelle sezioni successive.** Conserviamo quelle sezioni come cronologia tecnica; per lo stato operativo usare prima questo blocco e `ROADMAP.md`.
+> Questo blocco è lo stato operativo corrente. Le sezioni successive, a partire dall'intestazione storica della 0.1.1, sono conservate come cronologia e non devono sovrascrivere queste informazioni.
 
 ## Stato live
 
-- Repository: `egiuseppepio-cloud/feature-coinflip-intelligence` (privato).
+- Repository privato: `egiuseppepio-cloud/feature-coinflip-intelligence`.
 - Branch: `feature/coinflip-intelligence`.
-- Ultimo commit applicativo: `624aac13b4ecb7921b645b70788f7b97426ecd9f` — `feat: harden reconstruction and make legacy backfill atomic`.
-- Versione applicativa: **0.1.2**.
-- Minecraft target: **26.1 esatto**; Java **25**; Fabric Loader `0.19.5`; Fabric API `0.145.1+26.1`; Loom `1.15.5`; Gradle CI `9.4.0`.
-- PR #1: OPEN, DRAFT, NOT MERGED. Non fare merge senza richiesta esplicita.
-- Il comando client resta `/coinflipintel`; non registrare `/cf`.
+- Ultimo commit applicativo: `1c9cee311adb34b7416f4ef01f3ab2f022af74a4` — `fix: report ambiguous active games consistently`.
+- Versione applicativa: **0.1.3**.
+- Target invariato: Minecraft Java **26.1 esatto**, Java **25**, Fabric Loader `0.19.5`, Fabric API `0.145.1+26.1`, Loom `1.15.5`, Gradle CI `9.4.0`, SQLite JDBC `3.50.3.0`.
+- PR #1: **OPEN**, **DRAFT**, **NOT MERGED**. Non fare merge senza richiesta esplicita.
+- Comando client: `/coinflipintel`. Non registrare `/cf`.
 
-## CI 0.1.2 e artifact
+## CI 0.1.3 e artifact
 
-Entrambi i workflow hanno completato `gradle --no-daemon clean test build` con successo sul commit applicativo `624aac13b4ecb7921b645b70788f7b97426ecd9f`:
+Entrambi i workflow hanno completato `gradle --no-daemon clean test build` con successo sul commit applicativo `1c9cee311adb34b7416f4ef01f3ab2f022af74a4`:
 
-- Push run #36: ID `46317960204` — success.
-- PR run #37: ID `46317966489` — success.
-- **28 test automatici PASSED**, inclusi test d'integrazione e simulazione del rollback SQLite in caso di errore durante il backfill.
-- Artifact push: ID `15332497717`.
-- Artifact PR: ID `15333056157`.
-- JAR nell'artifact: `coinflip-intelligence-0.1.2.jar`.
-- SHA-256 JAR: `16e528308c55c0d4480edce64961ccad0b427255d85cdf79fadddacce8690717`.
-- Il manifest è stato verificato: versione 0.1.2, Minecraft 26.1 esatto, Java >=25, ambiente client, SQLite JDBC 3.50.3.0 incluso.
+- Push run #42: ID `46318319375` — success.
+- PR run #43: ID `46318326361` — success.
+- Java verificato: Temurin 25.0.5+2.
+- Gradle verificato: 9.4.0.
+- **29 test automatici PASSED**. Il test nuovo `duplicateEventIsNotFedIntoTheTrackerAgain` verifica che un duplicato scartato dallo storage non raggiunga il tracker.
+- Artifact push: ID `15332523293`.
+- Artifact PR: ID `15332732909`.
+- JAR: `coinflip-intelligence-0.1.3.jar`.
+- SHA-256 JAR: `895fa1ff41224010a61952b3b5e0fabdebcf14cb4265de04ee2fcd60fbdf85aa`.
+- Manifest verificato: mod 0.1.3, `minecraft: 26.1`, `java: >=25`, `environment: client`, SQLite JDBC incluso.
+- Artifact workflow con retention GitHub Actions limitata; non trattare il link come archivio permanente.
 
-## Risultato test manuali 0.1.1
+## Test reali già eseguiti con 0.1.1
 
-L'utente ha verificato l'istanza Modrinth Fabric 26.1 e ha fornito export/log:
+L'utente ha testato l'istanza Modrinth Fabric 26.1 con il database esistente:
 
 - Export: 65 eventi, 26 games, 0 results; CSV con 26 righe.
-- I conteggi sono rimasti uguali dopo riavvio: il backfill completato della 0.1.1 non ha duplicato record al riavvio.
-- Vincitore, avversario e importo sono estratti dai formati di annuncio osservati.
+- Stessi conteggi dopo riavvio: il backfill 0.1.1 completato non ha duplicato record al riavvio.
+- Vincitore, avversario e importo estratti dai formati di annuncio osservati.
 - Schermata generica `Coinflip (1/1)` ignorata dal tracker.
-- Il server testato non ha mostrato una scelta HEADS/TAILS né un esito direzionale esplicito; non inventare risultati o statistiche.
-- È stato individuato un falso positivo 0.1.1: il testo casuale `someone coin flip me` aveva creato un record DISCOVERED.
-- Alcuni annunci di vincita restano record separati dalle creazioni: senza ID o segnale univoco non vanno collegati per sola vicinanza temporale.
-- Il frammento di `latest.log` condiviso conteneva warning/errori di resource pack e Feather, non errori attribuibili alla mod.
+- Il server testato non ha mostrato una scelta HEADS/TAILS né un esito direzionale esplicito: i risultati zero sono corretti.
+- Falso positivo storico trovato: `someone coin flip me` era diventato un record `DISCOVERED` nella 0.1.1. La 0.1.3 impedisce nuove acquisizioni di questo tipo, ma **non cancella** il record storico già salvato.
+- Gli annunci di vincita restano record separati dalla creazione finché manca un ID/segnale affidabile.
+- Il frammento di log condiviso mostrava warning di resource pack, Feather e rete, non errori attribuibili alla mod.
 
-## Modifiche 0.1.2
+## Modifiche applicative 0.1.2–0.1.3
 
-Commit `624aac1`:
-1. Collector più selettivo: una menzione casuale di CoinFlip non viene più acquisita come prova di partita.
-2. Tracker multi-candidate: conserva più partite attive. Schermata o risultato anonimo viene lasciato non associato se sono attive più partite; non si sceglie arbitrariamente l'ultima.
-3. Backfill legacy eseguito in una singola transazione SQLite. Un errore a metà rollbacka l'intera ricostruzione e consente un nuovo tentativo.
-4. Deduplicazione prudente per eventi esattamente uguali nella stessa sessione/sorgente entro 250 ms. Eventi uguali fuori finestra o in sessioni diverse restano separati.
-5. Nuovo test end-to-end collector -> tracker -> SQLite -> JSON/CSV.
-6. Aggiunto `ROADMAP.md` con il lavoro mancante e i criteri per la 1.0.
+### 0.1.2 — stabilizzazione della ricostruzione
+1. Collector più selettivo: una menzione casuale di CoinFlip non dimostra l'esistenza di una partita.
+2. Tracker multi-candidate: conserva più partite attive. Schermata o risultato anonimo resta non associato se ci sono più candidate.
+3. Backfill legacy in una transazione SQLite: un errore rollbacka il rebuild e consente un nuovo tentativo.
+4. Deduplicazione prudente di payload identici nella stessa sessione/sorgente entro 250 ms.
+5. Test d'integrazione collector -> tracker -> SQLite -> JSON/CSV.
 
-**Importante:** il test 0.1.2 su Minecraft/server reale non è ancora stato eseguito. L'utente deve installare la JAR 0.1.2 mantenendo il proprio `history.sqlite`. La migrazione non deve cancellare o resettare i dati esistenti. I record DISCOVERED già presenti nel DB 0.1.1 non vengono cancellati automaticamente; il nuovo filtro impedisce principalmente che se ne creino altri da menzioni casuali.
+### 0.1.3 — deduplicazione coerente end-to-end
+1. `TelemetryStore.saveEvent` restituisce `true` solo se una nuova riga evento è stata inserita.
+2. `CoinFlipRuntime` non inoltra al tracker un evento duplicato scartato dallo storage: il duplicato non può creare/aggiornare una partita.
+3. HUD e `/coinflipintel stats` mostrano lo stato `AMBIGUOUS (n)` quando ci sono più partite attive, invece di confonderlo con `UNKNOWN`.
+4. Aggiunto test end-to-end che verifica che un secondo annuncio duplicato non incrementi eventi o partite.
+
+## Test manuale ancora necessario: 0.1.3
+
+La 0.1.2/0.1.3 **non è ancora stata testata dall'utente dentro Minecraft reale**. La CI verde non sostituisce questa prova.
+
+L'utente deve:
+1. Chiudere Minecraft.
+2. Nella stessa istanza Modrinth `Fabric 26.1`, sostituire la vecchia JAR CoinFlip Intelligence con una sola JAR 0.1.3.
+3. **Conservare** `config/coinflip-intelligence/history.sqlite`: non cancellare, rinominare o resettare il database.
+4. Avviare il client e connettersi allo stesso server.
+5. Eseguire `/coinflipintel history`, `/coinflipintel stats`, `/coinflipintel export`.
+6. Verificare che il client si avvii senza crash e che lo storico rimanga leggibile.
+7. Inviare in chat una menzione casuale come `someone coin flip me`: non deve aumentare il numero di eventi o creare una nuova partita.
+8. Eseguire una creazione CoinFlip reale e verificare che la partita sia ancora riconosciuta; se il server mostra spinning, controllare che lo stato si aggiorni quando esiste una sola candidata attiva.
+9. Eseguire nuovamente history/export e confrontare gli incrementi. Con più candidate attive, le schermate anonime non vanno associate arbitrariamente.
+10. Non attendersi risultati HEADS/TAILS se il server non li comunica esplicitamente: `results=0` rimane corretto nel server attuale.
+
+Il database 0.1.1 dell'utente contiene già 26 games, quindi la migrazione 0.1.3 non deve rifare il backfill completato né azzerare le righe. I record storici errati non vengono rimossi automaticamente.
 
 ## Lavoro ancora aperto
 
 Consultare `ROADMAP.md`. Priorità:
-- Verificare 0.1.2 sul client reale e sul DB esistente.
+- Test runtime 0.1.3 con il database reale esistente.
 - Correlazione creazione/vincita soltanto con identificatori o segnali univoci.
-- Gestione/timeout delle partite incomplete e verifiche di database parzialmente ricostruiti da versioni precedenti.
-- Profili plugin verificati, fixture reali anonimizzate, parser specifici.
-- Rilevamento dei comandi e delle opzioni server solo se comunicati al client; non inventare il comando o la scelta HEADS/TAILS.
-- Analisi walk-forward e calibrazione soltanto con esiti espliciti e campione adeguato.
-- HUD configurabile e bankroll ledger con valori inseriti/osservati, non stimati.
+- Scadenza delle partite PUBLISHED/ACCEPTED/ANIMATION in `INCOMPLETE` con motivazione/audit.
+- Recovery esplicito di database già parzialmente ricostruiti da una vecchia versione non atomica; mai cancellare dati per riparare.
+- Profili plugin verificati, parser dedicati e fixture reali anonimizzate.
+- Rilevamento dei comandi e delle opzioni server solo quando effettivamente comunicate al client; sul server testato non è stata osservata una scelta HEADS/TAILS.
+- Parsing GUI più profondo soltanto di informazioni visibili al client e documentate.
+- Statistiche walk-forward e calibrazione solo con risultati espliciti e campione adeguato.
+- HUD configurabile e bankroll ledger con saldi/importi forniti o osservati, mai inventati.
 
-Non cambiare il target Minecraft 26.1, Java 25 o il comando client. Non cancellare il database utente. Non fare merge della PR.
+Regole invarianti: non cambiare Minecraft 26.1 o Java 25; non toccare `/cf`; non cancellare `history.sqlite`; non fare merge della PR senza richiesta esplicita.
 
 ---
 

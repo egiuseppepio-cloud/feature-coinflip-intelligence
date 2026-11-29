@@ -6,13 +6,17 @@ This roadmap separates implemented behavior from features that require real serv
 
 The 0.1.1 manual run confirmed that a retained 0.1.0 database can produce populated games, JSON and CSV exports. The user observed stable counts across a restart (65 events, 26 games, 0 results). The server did not expose a selectable HEADS/TAILS option or a directional outcome during that test. These are environment-specific observations, not proof that every server/plugin behaves the same way.
 
-## Stabilization work in 0.1.2
+## Stabilization delivered in 0.1.2–0.1.3
 
 - Filter casual chat such as "someone coin flip me"; a mention alone is not a game.
 - Track multiple active candidates. Apply an anonymous screen or result only when exactly one candidate can be identified; otherwise retain the raw event without guessing.
 - Run the legacy backfill in one SQLite transaction. A failed/interrupted transaction is rolled back as a whole and can be retried.
 - Suppress only exact duplicate telemetry events within a short 250 ms window for the same session and source. Similar messages outside that window remain distinct.
-- Add an integration test across collector, tracker, SQLite, JSON and CSV.
+- Make event persistence return whether a row was actually inserted and only feed inserted events to the game tracker, preventing duplicate observations from mutating games.
+- Expose the multi-game ambiguous state consistently in HUD and statistics output.
+- Add integration coverage across collector, tracker, SQLite, JSON/CSV, and duplicate-event suppression.
+
+The 0.1.3 stabilization work has CI coverage (29 passing tests) but still requires a real-client test with the user's retained database.
 
 ## Remaining implementation areas
 
