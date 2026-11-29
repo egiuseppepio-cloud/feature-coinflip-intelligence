@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "gameVersion": "26.1",
+  "profiles": [
+    {"id":"ultracoinflip","displayName":"UltraCoinFlip","verified":false,"evidence":[]},
+    {"id":"coinflipper","displayName":"CoinFlipper","verified":false,"evidence":[]},
+    {"id":"deluxecoinflip","displayName":"DeluxeCoinflip","verified":false,"evidence":[]},
+    {"id":"litecoinflip","displayName":"LiteCoinFlip","verified":false,"evidence":[]},
+    {"id":"procoinflips","displayName":"ProCoinFlips","verified":false,"evidence":[]},
+    {"id":"ecobits","displayName":"EcoBits","verified":false,"evidence":[]},
+    {"id":"custom-skript","displayName":"Custom Skript","verified":false,"evidence":[]}
+  ],
+  "note": "Profiles intentionally have no signatures until backed by public documentation or reproducible client observations."
+}

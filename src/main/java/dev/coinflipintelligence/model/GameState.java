@@ -1,0 +1,2 @@
+package dev.coinflipintelligence.model;
+public enum GameState { DISCOVERED, PUBLISHED, ACCEPTED, ANIMATION, RESULT_DETECTED, PAYMENT_DETECTED, COMPLETED, INCOMPLETE, UNKNOWN }
