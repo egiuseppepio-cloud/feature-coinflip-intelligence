@@ -210,7 +210,7 @@ REPOSITORY
 - Branch: feature/coinflip-intelligence
 - PR #1: https://github.com/egiuseppepio-cloud/feature-coinflip-intelligence/pull/1
 - PR aperta in bozza, NON fare merge.
-- Ultimo commit atteso: 12b11d857c8c4fc634e9e67bd1097e9321f09c3f
+- Ultimo commit applicativo atteso: 12b11d857c8c4fc634e9e67bd1097e9321f09c3f (il branch HEAD include poi il commit docs dell'handoff b50118ba5354c7edaf343ae6d29d5c2fb01e1068)
 - Prima di modificare qualsiasi file, verifica branch, HEAD, tree e PR correnti: non assumere che il repository sia rimasto invariato.
 
 STATO PROGETTO
