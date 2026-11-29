@@ -12,6 +12,9 @@ class CoinFlipGameTrackerTest {
         assertEquals(GameState.PUBLISHED, tracker.state());
         assertEquals(CoinFlipOutcome.HEADS, tracker.accept("The result is HEADS").orElseThrow());
         assertEquals(GameState.RESULT_DETECTED, tracker.state());
+        tracker.markCompleted();
+        assertEquals(GameState.COMPLETED, tracker.state());
+        assertFalse(tracker.isActive());
     }
     @Test void ignoresUnrelatedResultWhenNoCoinflipWasObserved() {
         CoinFlipGameTracker tracker = new CoinFlipGameTracker();
