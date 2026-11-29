@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Record game lifecycle transitions in an additive SQLite audit table and include them in JSON exports.
+- Mark active games INCOMPLETE after 10 minutes without supported observations; inactivity never implies a win/loss or HEADS/TAILS result.
+- Persist lifecycle snapshots and transition audit atomically, including during legacy backfill.
+- Add timeout-boundary, transition-reason, idempotency and export regression tests.
+
 ## 0.1.3
 - Make telemetry persistence report whether an event was actually inserted; duplicate observations no longer reach or mutate the game tracker.
 - Show the multi-game ambiguous state consistently in both HUD and statistics command output.

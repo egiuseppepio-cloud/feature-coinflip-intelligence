@@ -1,6 +1,6 @@
 # COINFLIP INTELLIGENCE — HANDOFF OPERATIVO
 
-**Aggiornato:** 29 novembre 2026  
+**Aggiornato:** 30 novembre 2026  
 **Versione applicativa installata e verificata:** 0.1.3  
 **Repository:** egiuseppepio-cloud/feature-coinflip-intelligence (privato)  
 **Branch:** feature/coinflip-intelligence  
@@ -17,9 +17,12 @@
 - Repository privato: https://github.com/egiuseppepio-cloud/feature-coinflip-intelligence
 - Branch di lavoro: feature/coinflip-intelligence
 - PR #1: https://github.com/egiuseppepio-cloud/feature-coinflip-intelligence/pull/1
-- Stato PR verificato il 29 novembre 2026: OPEN, DRAFT, NOT MERGED.
-- HEAD della PR prima di questo aggiornamento documentale: 70c4beb8451f43be2dd94a688dc1a6ca198bfbf3 (commit documentale).
-- Ultimo commit applicativo 0.1.3: 1c9cee311adb34b7416f4ef01f3ab2f022af74a4 — fix: report ambiguous active games consistently.
+- Stato PR verificato il 30 novembre 2026: OPEN, DRAFT, NOT MERGED.
+- HEAD branch/PR verificato: 1ed3d425f6395570d8e196e2a539979dc4d72bdc — fix: import lifecycle transition model.
+- Incremento lifecycle: 1c445a26e78a1ba4d6cb4e8b7d64ef90d09cb161 — feat: track incomplete game lifecycle transitions.
+- Ultimo commit applicativo della baseline 0.1.3: 1c9cee311adb34b7416f4ef01f3ab2f022af74a4.
+- CI sul nuovo codice: push run #53 e PR run #54 SUCCESS, 32 test superati, Java 25 e Gradle 9.4.0.
+- Artifact push run #53: ID 15333759582, nome coinflip-intelligence-minecraft-26.1. Il versionamento Gradle resta 0.1.3 e il nuovo JAR non è ancora stato validato nel client reale.
 - Non fare merge, non chiudere la PR e non cambiare la base senza richiesta esplicita.
 
 ### Toolchain obbligatoria
@@ -52,6 +55,19 @@ I workflow verificati sull'ultimo commit applicativo 1c9cee311adb34b7416f4ef01f3
 - Manifest verificato: versione 0.1.3, Minecraft 26.1, Java >=25, environment client, SQLite JDBC incluso.
 
 I workflow e gli artifact sopra descritti appartengono al commit applicativo indicato, non necessariamente ai successivi commit soltanto documentali. Dopo ogni nuovo cambiamento di codice verificare la CI del nuovo SHA.
+
+### Incremento lifecycle successivo alla baseline 0.1.3
+
+Sul branch è stato implementato e verificato in CI il commit `1ed3d425f6395570d8e196e2a539979dc4d72bdc`:
+
+- Il tracker registra le transizioni iniziali e quelle osservate fra PUBLISHED, ACCEPTED, ANIMATION e COMPLETED.
+- Dopo 10 minuti senza osservazioni supportate una partita attiva diventa INCOMPLETE, senza inventare esito.
+- Il runtime effettua lo sweep ogni 5 secondi sul tick client.
+- La tabella additiva `game_state_transitions` registra `from_state`, `to_state`, timestamp e reason; l'export JSON la include.
+- Snapshot, transizioni e risultato esplicito sono salvati in transazione; il backfill legacy registra le transizioni nella propria transazione.
+- Push #53 e PR #54: success, 32 test superati e build completata con Java 25 / Gradle 9.4.0.
+
+**Non ancora verificato:** installazione del JAR modificato nel profilo Modrinth Fabric 26.1 e timeout su una partita reale. Il timeout è per ora fisso a 10 minuti. Non modificare o resettare `history.sqlite`.
 
 ---
 
@@ -378,4 +394,4 @@ La prossima chat deve usare PROMPT_NEXT_CHAT.md come istruzione di lavoro e ROAD
 
 Non limitarsi a riassumere la roadmap: dopo aver verificato repository e sorgenti, iniziare l'implementazione per fasi, con priorità alla correlazione/ciclo di vita delle partite e alla consistenza/recupero del database. Procedere in incrementi verificabili, senza chiedere nuovamente informazioni già presenti qui.
 
-**Stato attuale: la 0.1.3 è installata e il test reale e il riavvio sono stati confermati dall'utente. La prossima fase è lo sviluppo delle funzionalità mancanti verso la 1.0.**
+**Stato attuale: 0.1.3 è la versione installata e validata dall'utente. Il branch contiene l'incremento lifecycle con 32 test e CI verde, ma il nuovo JAR non è ancora stato installato/testato in game. Prossimo task: gestire la chiusura a INCOMPLETE al disconnect e poi progettare identità/correlazione basate su identificatori verificabili.**

@@ -1,6 +1,6 @@
 # CoinFlip Intelligence — Roadmap completa verso la versione 1.0
 
-**Aggiornata:** 29 novembre 2026  
+**Aggiornata:** 30 novembre 2026  
 **Versione runtime corrente:** 0.1.3  
 **Target obbligatorio:** Minecraft Java 26.1 esatto, Java 25, Fabric  
 **Branch:** feature/coinflip-intelligence
@@ -80,6 +80,22 @@ Questi elementi sono già presenti nell'implementazione documentata e nella CI 0
 
 Non riscrivere queste funzioni senza aver identificato un difetto riproducibile o una copertura insufficiente.
 
+## 3.1 Incremento lifecycle — implementato nel branch
+
+Commit codice: `1ed3d425f6395570d8e196e2a539979dc4d72bdc` (con la feature introdotta nel commit precedente `1c445a26e78a1ba4d6cb4e8b7d64ef90d09cb161`).
+
+- Il tracker registra le transizioni iniziali e i passaggi osservati tra PUBLISHED, ACCEPTED, ANIMATION e COMPLETED.
+- Le partite senza osservazioni supportate per **10 minuti** diventano INCOMPLETE; l'inattività non viene mai interpretata come vittoria, sconfitta o outcome direzionale.
+- Il controllo viene eseguito dal tick client ogni 5 secondi.
+- La nuova tabella additiva `game_state_transitions` conserva stato precedente, stato successivo, timestamp e motivazione; una chiave univoca rende ripetibile l'inserimento della stessa transizione.
+- Le snapshot INCOMPLETE e le relative transizioni vengono persistite nella stessa transazione SQLite.
+- Il backfill legacy registra le transizioni nella transazione di ricostruzione; l'export JSON include `game_state_transitions`.
+- Test aggiunti per soglia del timeout, motivazione, timeout non valido, audit idempotente ed export/backfill.
+
+**Verifica CI del commit:** push run #53 e PR run #54 success, Java 25, Gradle 9.4.0, 32 test superati, clean test build. Artifact push #53: ID `15333759582`.
+
+**Limiti ancora aperti:** timeout attualmente fisso a 10 minuti (non ancora configurabile); chiusura esplicita a INCOMPLETE in caso di disconnect da implementare/verificare; semantica del timeout da validare con sessioni reali. Il runtime installato dell'utente resta 0.1.3 finché non viene installato e testato un nuovo JAR.
+
 ---
 
 # 4. Roadmap implementativa rimanente
@@ -87,6 +103,8 @@ Non riscrivere queste funzioni senza aver identificato un difetto riproducibile 
 ## FASE 1 — Identità, correlazione e ciclo di vita delle partite
 
 **Priorità massima.**
+
+**Stato al 30 novembre 2026:** il primo incremento del lifecycle (transizioni auditabili e timeout fisso a 10 minuti verso INCOMPLETE) è presente e verde in CI. Restano da implementare identità nativa, correlazione verificabile, regole temporali configurabili e gestione del disconnect.
 
 ### 1.1 Identificatore di partita
 
