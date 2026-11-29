@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+- Make telemetry persistence report whether an event was actually inserted; duplicate observations no longer reach or mutate the game tracker.
+- Expose the multi-game ambiguous state in HUD and statistics summaries instead of showing UNKNOWN.
+- Add an integration regression test proving a deduplicated create event does not create or update a second game.
+
 ## 0.1.2
 - Filter casual CoinFlip chat mentions that do not prove a game was created or started.
 - Keep multiple active game candidates and refuse to associate an unidentified screen/result when more than one candidate is active.

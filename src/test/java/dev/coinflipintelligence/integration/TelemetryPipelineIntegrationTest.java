@@ -29,7 +29,7 @@ class TelemetryPipelineIntegrationTest {
                     "game", tracker.isActive()
             );
             assertNotNull(createdEvent);
-            store.saveEvent(session, createdEvent);
+            assertTrue(store.saveEvent(session, createdEvent));
             CoinFlipGame created = tracker.observe(
                     createdEvent.payload(), createdEvent.source(), session, createdEvent.observedAt()
             ).orElseThrow();
@@ -39,7 +39,7 @@ class TelemetryPipelineIntegrationTest {
                     "CoinFlip GUI: Coinflips - Spinning....", "screen", tracker.isActive()
             );
             assertNotNull(spinningEvent);
-            store.saveEvent(session, spinningEvent);
+            assertTrue(store.saveEvent(session, spinningEvent));
             CoinFlipGame spinning = tracker.observe(
                     spinningEvent.payload(), spinningEvent.source(), session, spinningEvent.observedAt()
             ).orElseThrow();
@@ -53,7 +53,7 @@ class TelemetryPipelineIntegrationTest {
                     "game", tracker.isActive()
             );
             assertNotNull(winnerEvent);
-            store.saveEvent(session, winnerEvent);
+            assertTrue(store.saveEvent(session, winnerEvent));
             CoinFlipGame winner = tracker.observe(
                     winnerEvent.payload(), winnerEvent.source(), session, winnerEvent.observedAt()
             ).orElseThrow();
@@ -71,6 +71,34 @@ class TelemetryPipelineIntegrationTest {
             assertTrue(csv.contains("ANIMATION"));
             assertFalse(csv.contains("someone coin flip me"));
             assertArrayEquals(new long[]{0, 0}, store.outcomeCounts());
+        }
+    }
+
+    @Test
+    void duplicateEventIsNotFedIntoTheTrackerAgain() throws Exception {
+        CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+
+        try (TelemetryStore store = new TelemetryStore(temp.resolve("duplicate-pipeline.sqlite"))) {
+            String session = store.startSession("integration-server");
+            TelemetryEvent first = new TelemetryEvent(
+                    "duplicate-1", 10_000L, "game", "COINFLIP_TEXT",
+                    "You have successfully created a coinflip for $1k"
+            );
+            TelemetryEvent repeated = new TelemetryEvent(
+                    "duplicate-2", 10_100L, "game", "COINFLIP_TEXT",
+                    " You have successfully created a coinflip for $1k "
+            );
+
+            assertTrue(store.saveEvent(session, first));
+            CoinFlipGame created = tracker.observe(
+                    first.payload(), first.source(), session, first.observedAt()
+            ).orElseThrow();
+            store.saveGame(created);
+
+            assertFalse(store.saveEvent(session, repeated));
+            assertEquals(1, store.countEvents());
+            assertEquals(1, store.countGames());
+            assertEquals(1, tracker.observedGames());
         }
     }
 }

@@ -71,7 +71,7 @@ public final class CoinFlipRuntime {
         TelemetryEvent event = collector.collect(message, source, tracker.isActive());
         if (event == null) return;
         try {
-            if (store != null) store.saveEvent(sessionId, event);
+            if (store != null && !store.saveEvent(sessionId, event)) return;
 
             Optional<CoinFlipGame> reconstructed = tracker.observe(
                     event.payload(), event.source(), sessionId, event.observedAt()
@@ -115,7 +115,7 @@ public final class CoinFlipRuntime {
             long events = store == null ? 0 : store.countEvents();
             long games = store == null ? 0 : store.countGames();
             long results = store == null ? 0 : store.countResults();
-            return "Eventi: " + events + " | Partite: " + games + " | Esiti: " + results + " | Stato: " + tracker.state();
+            return "Eventi: " + events + " | Partite: " + games + " | Esiti: " + results + " | Stato: " + tracker.stateSummary();
         } catch (SQLException exception) {
             return "Storage non disponibile | Stato: " + tracker.state();
         }

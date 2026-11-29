@@ -69,20 +69,20 @@ class TelemetryStoreTest {
             String sessionA = store.startSession("server-a");
             String sessionB = store.startSession("server-b");
 
-            store.saveEvent(sessionA, new TelemetryEvent(
+            assertTrue(store.saveEvent(sessionA, new TelemetryEvent(
                     "event-a1", 1_000L, "game", "COINFLIP_TEXT", "Same announcement"
-            ));
-            store.saveEvent(sessionA, new TelemetryEvent(
+            )));
+            assertFalse(store.saveEvent(sessionA, new TelemetryEvent(
                     "event-a2", 1_100L, "game", "COINFLIP_TEXT", " same announcement "
-            ));
+            )));
             assertEquals(1, store.countEvents());
 
-            store.saveEvent(sessionA, new TelemetryEvent(
+            assertTrue(store.saveEvent(sessionA, new TelemetryEvent(
                     "event-a3", 1_400L, "game", "COINFLIP_TEXT", "Same announcement"
-            ));
-            store.saveEvent(sessionB, new TelemetryEvent(
+            )));
+            assertTrue(store.saveEvent(sessionB, new TelemetryEvent(
                     "event-b1", 1_050L, "game", "COINFLIP_TEXT", "Same announcement"
-            ));
+            )));
             assertEquals(3, store.countEvents());
         }
     }

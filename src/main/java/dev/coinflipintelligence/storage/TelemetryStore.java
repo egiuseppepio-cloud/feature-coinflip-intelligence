@@ -123,8 +123,12 @@ public final class TelemetryStore implements AutoCloseable {
         }
     }
 
-    public synchronized void saveEvent(String sessionId, TelemetryEvent event) throws SQLException {
-        if (isRecentDuplicate(sessionId, event)) return;
+    /**
+     * Persists an event and returns true only when a new row was inserted.
+     * Callers must not feed a duplicate observation into the game tracker.
+     */
+    public synchronized boolean saveEvent(String sessionId, TelemetryEvent event) throws SQLException {
+        if (isRecentDuplicate(sessionId, event)) return false;
 
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT OR IGNORE INTO events(event_key, session_id, observed_at, source, event_type, payload) VALUES(?,?,?,?,?,?)")) {
@@ -134,7 +138,7 @@ public final class TelemetryStore implements AutoCloseable {
             statement.setString(4, event.source());
             statement.setString(5, event.eventType());
             statement.setString(6, event.payload());
-            statement.executeUpdate();
+            return statement.executeUpdate() == 1;
         }
     }
 
