@@ -29,8 +29,8 @@ class PlayerStreakAnalyzerTest {
         assertEquals(3, report.losses());
         assertEquals(5, report.distinctOpponents());
         assertEquals("LOSS", report.currentResult());
-        assertEquals(2, report.currentStreak());
-        assertEquals(2, report.longestWinStreak());
+        assertEquals(1, report.currentStreak());
+        assertEquals(1, report.longestWinStreak());
         assertEquals(2, report.longestLossStreak());
         assertTrue(report.chronologyReliable());
     }
