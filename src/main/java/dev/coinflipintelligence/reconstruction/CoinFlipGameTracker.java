@@ -42,6 +42,13 @@ public final class CoinFlipGameTracker {
     ) {
         if (message == null || message.isBlank()) return Optional.empty();
 
+        if ("screen".equalsIgnoreCase(source)
+                && !SPINNING.matcher(message).find()
+                && !EXPLICIT_OUTCOME.matcher(message).find()) {
+            // A generic inventory title such as "Coinflip (1/1)" is not a game.
+            return Optional.empty();
+        }
+
         Matcher win = WIN_ANNOUNCEMENT.matcher(message);
         if (win.find()) {
             MutableGame completed = new MutableGame(

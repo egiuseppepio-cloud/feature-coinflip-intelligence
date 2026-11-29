@@ -72,6 +72,14 @@ class CoinFlipGameTrackerTest {
     }
 
     @Test
+    void ignoresGenericCoinflipInventoryScreenTitle() {
+        CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+        assertTrue(tracker.observe("CoinFlip GUI: Coinflip (1/1)", "screen", "s", 1L).isEmpty());
+        assertEquals(GameState.UNKNOWN, tracker.state());
+        assertEquals(0, tracker.observedGames());
+    }
+
+    @Test
     void ignoresUnrelatedMessageWithoutActiveGame() {
         CoinFlipGameTracker tracker = new CoinFlipGameTracker();
         assertTrue(tracker.observe("The weather is sunny and heads up", "chat", null, 1L).isEmpty());
