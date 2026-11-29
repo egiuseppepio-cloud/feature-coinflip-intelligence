@@ -2,6 +2,7 @@
 
 ## 0.1.3
 - Make telemetry persistence report whether an event was actually inserted; duplicate observations no longer reach or mutate the game tracker.
+- Show the multi-game ambiguous state consistently in both HUD and statistics command output.
 - Expose the multi-game ambiguous state in HUD and statistics summaries instead of showing UNKNOWN.
 - Add an integration regression test proving a deduplicated create event does not create or update a second game.
 

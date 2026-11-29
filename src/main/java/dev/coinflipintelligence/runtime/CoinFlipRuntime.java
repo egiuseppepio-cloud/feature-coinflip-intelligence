@@ -117,7 +117,7 @@ public final class CoinFlipRuntime {
             long results = store == null ? 0 : store.countResults();
             return "Eventi: " + events + " | Partite: " + games + " | Esiti: " + results + " | Stato: " + tracker.stateSummary();
         } catch (SQLException exception) {
-            return "Storage non disponibile | Stato: " + tracker.state();
+            return "Storage non disponibile | Stato: " + tracker.stateSummary();
         }
     }
 
@@ -131,7 +131,7 @@ public final class CoinFlipRuntime {
         try {
             long[] counts = store == null ? new long[]{0, 0} : store.outcomeCounts();
             return "Testa: " + counts[0] + " | Croce: " + counts[1] + " | Campione: " + (counts[0] + counts[1])
-                    + " | Stato partita: " + tracker.state();
+                    + " | Stato partita: " + tracker.stateSummary();
         } catch (SQLException exception) {
             return "Statistiche non disponibili: " + exception.getMessage();
         }
