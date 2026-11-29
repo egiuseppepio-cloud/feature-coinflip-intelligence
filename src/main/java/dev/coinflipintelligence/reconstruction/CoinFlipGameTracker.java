@@ -3,34 +3,45 @@ package dev.coinflipintelligence.reconstruction;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.GameState;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Reconstructs only games supported by explicit server messages or a visible
+ * spinning screen. When several games are active and an observation has no
+ * identifier, it is deliberately left unlinked rather than guessed.
+ */
 public final class CoinFlipGameTracker {
     private static final Pattern COINFLIP =
             Pattern.compile("(?i)\\bcoin[\\s-]*flip\\b");
     private static final Pattern WIN_ANNOUNCEMENT = Pattern.compile(
             "(?i)\\b([A-Za-z0-9_]{1,16})\\s+has\\s+won\\s+a?\\s*coin[\\s-]*flip\\s+of\\s+"
-                    + "([$€£]?\\s*\\d[\\d,.]*\\s*[kKmMbB]?)\\s+against\\s+([A-Za-z0-9_]{1,16})\\b");
+                    + "([$€£]?\\s*\\d[\\d,.]*\\s*[kKmMbB]?)\\s+against\\s+([A-Za-z0-9_]{1,16})\\b"
+    );
     private static final Pattern CREATED_ANNOUNCEMENT = Pattern.compile(
             "(?i)\\b(?:successfully\\s+created|created|published|opened)\\b.{0,60}\\bcoin[\\s-]*flip\\b"
-                    + "|\\bcoin[\\s-]*flip\\b.{0,60}\\b(?:created|published|opened)\\b");
-    private static final Pattern AMOUNT_FOR = Pattern.compile(
-            "(?i)\\bfor\\s+([$€£]?\\s*\\d[\\d,.]*\\s*[kKmMbB]?)");
+                    + "|\\bcoin[\\s-]*flip\\b.{0,60}\\b(?:created|published|opened)\\b"
+    );
+    private static final Pattern AMOUNT_FOR =
+            Pattern.compile("(?i)\\bfor\\s+([$€£]?\\s*\\d[\\d,.]*\\s*[kKmMbB]?)");
     private static final Pattern EXPLICIT_OUTCOME = Pattern.compile(
             "(?i)\\b(?:result|outcome)\\s*(?:is|was|:|=)\\s*(heads?|tails?|testa|croce)\\b"
                     + "|\\b(?:landed\\s+on|side\\s*(?:is|:|=))\\s*(heads?|tails?|testa|croce)\\b"
-                    + "|\\b(heads?|tails?|testa|croce)\\s+(?:won|wins|is\\s+the\\s+winning\\s+side)\\b");
-    private static final Pattern ACCEPTED =
-            Pattern.compile("(?i)\\b(?:accept(?:ed)?|accettat[oaie]?)\\b");
+                    + "|\\b(heads?|tails?|testa|croce)\\s+(?:won|wins|is\\s+the\\s+winning\\s+side)\\b"
+    );
+    private static final Pattern ACCEPTED_COINFLIP = Pattern.compile(
+            "(?i)\\bcoin[\\s-]*flip\\b.{0,40}\\baccept(?:ed|s)?\\b"
+                    + "|\\baccept(?:ed|s)?\\b.{0,40}\\bcoin[\\s-]*flip\\b"
+    );
     private static final Pattern SPINNING =
             Pattern.compile("(?i)\\b(?:spinning|flipping|rolling|animation)\\b");
-    private static final Pattern PAYMENT =
-            Pattern.compile("(?i)\\b(?:paid|payout|pagat[oaie]?)\\b");
-    private MutableGame active;
+
+    private final Map<String, MutableGame> activeGames = new LinkedHashMap<>();
     private long observedGames;
 
     /**
@@ -42,15 +53,21 @@ public final class CoinFlipGameTracker {
     ) {
         if (message == null || message.isBlank()) return Optional.empty();
 
-        if ("screen".equalsIgnoreCase(source)
-                && !SPINNING.matcher(message).find()
-                && !EXPLICIT_OUTCOME.matcher(message).find()) {
+        boolean screen = "screen".equalsIgnoreCase(source);
+        boolean spinningSignal = SPINNING.matcher(message).find()
+                && (screen || COINFLIP.matcher(message).find());
+        Matcher outcomeMatcher = EXPLICIT_OUTCOME.matcher(message);
+        boolean explicitOutcome = outcomeMatcher.find();
+
+        if (screen && !spinningSignal && !explicitOutcome) {
             // A generic inventory title such as "Coinflip (1/1)" is not a game.
             return Optional.empty();
         }
 
         Matcher win = WIN_ANNOUNCEMENT.matcher(message);
         if (win.find()) {
+            // The announcement proves a completed result with winner/opponent,
+            // but does not prove which earlier creation it belongs to.
             MutableGame completed = new MutableGame(
                     sessionId, source, observedAt, GameState.COMPLETED
             );
@@ -59,52 +76,67 @@ public final class CoinFlipGameTracker {
             completed.opponent = win.group(3);
             completed.endedAt = observedAt;
             completed.eventCount = 1;
-            active = completed;
             observedGames++;
             return Optional.of(completed.snapshot());
         }
 
-        boolean coinflipMessage = COINFLIP.matcher(message).find();
-        boolean hasActiveGame = active != null && isActive(active.state);
-        if (!coinflipMessage && !hasActiveGame) return Optional.empty();
-
         if (CREATED_ANNOUNCEMENT.matcher(message).find()) {
-            active = new MutableGame(sessionId, source, observedAt, GameState.PUBLISHED);
+            MutableGame created = new MutableGame(
+                    sessionId, source, observedAt, GameState.PUBLISHED
+            );
             Matcher amount = AMOUNT_FOR.matcher(message);
-            if (amount.find()) active.amount = normalizeAmount(amount.group(1));
-            if (message.toLowerCase(Locale.ROOT).contains("you have")) active.creator = "YOU";
+            if (amount.find()) created.amount = normalizeAmount(amount.group(1));
+            if (message.toLowerCase(Locale.ROOT).contains("you have")) created.creator = "YOU";
+            activeGames.put(created.gameId, created);
             observedGames++;
-            return Optional.of(active.snapshot());
+            return Optional.of(created.snapshot());
         }
 
-        if (!hasActiveGame) {
-            active = new MutableGame(sessionId, source, observedAt, GameState.DISCOVERED);
-            observedGames++;
+        boolean acceptedSignal = ACCEPTED_COINFLIP.matcher(message).find();
+        if (!spinningSignal && !acceptedSignal && !explicitOutcome) {
+            // Do not turn casual chat into DISCOVERED games or mutate an active game.
+            return Optional.empty();
         }
 
-        active.sessionId = sessionId != null ? sessionId : active.sessionId;
-        active.source = source != null ? source : active.source;
-        active.lastObservedAt = observedAt;
-        active.eventCount++;
-
-        Matcher outcomeMatcher = EXPLICIT_OUTCOME.matcher(message);
-        if (outcomeMatcher.find()) {
-            String side = firstNonNull(outcomeMatcher.group(1), outcomeMatcher.group(2), outcomeMatcher.group(3));
-            active.outcome = normalizeOutcome(side);
-            if (active.outcome != null) {
-                active.state = GameState.COMPLETED;
-                active.endedAt = observedAt;
+        MutableGame target = onlyActiveGame();
+        if (target == null) {
+            // A spinning screen without a preceding creation is observable, but
+            // it cannot be linked if multiple candidates are already active.
+            if (spinningSignal && activeGames.isEmpty()) {
+                target = new MutableGame(sessionId, source, observedAt, GameState.DISCOVERED);
+                activeGames.put(target.gameId, target);
+                observedGames++;
+                return Optional.of(target.snapshot());
             }
-        } else if (ACCEPTED.matcher(message).find()) {
-            active.state = GameState.ACCEPTED;
-        } else if (SPINNING.matcher(message).find()) {
-            active.state = GameState.ANIMATION;
-        } else if (PAYMENT.matcher(message).find()) {
-            active.state = GameState.PAYMENT_DETECTED;
-            active.endedAt = observedAt;
+            return Optional.empty();
         }
 
-        return Optional.of(active.snapshot());
+        target.sessionId = sessionId != null ? sessionId : target.sessionId;
+        target.source = source != null ? source : target.source;
+        target.lastObservedAt = observedAt;
+        target.eventCount++;
+
+        if (explicitOutcome) {
+            String side = firstNonNull(
+                    outcomeMatcher.group(1), outcomeMatcher.group(2), outcomeMatcher.group(3)
+            );
+            target.outcome = normalizeOutcome(side);
+            if (target.outcome != null) {
+                target.state = GameState.COMPLETED;
+                target.endedAt = observedAt;
+                activeGames.remove(target.gameId);
+            }
+        } else if (acceptedSignal) {
+            target.state = GameState.ACCEPTED;
+        } else if (spinningSignal) {
+            target.state = GameState.ANIMATION;
+        }
+
+        return Optional.of(target.snapshot());
+    }
+
+    private MutableGame onlyActiveGame() {
+        return activeGames.size() == 1 ? activeGames.values().iterator().next() : null;
     }
 
     private static String firstNonNull(String first, String second, String third) {
@@ -126,29 +158,30 @@ public final class CoinFlipGameTracker {
         return value == null ? null : value.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
     }
 
-    private static boolean isActive(GameState state) {
-        return state != GameState.UNKNOWN && state != GameState.COMPLETED && state != GameState.INCOMPLETE;
+    public GameState state() {
+        if (activeGames.size() != 1) return GameState.UNKNOWN;
+        return activeGames.values().iterator().next().state;
     }
 
-    public GameState state() {
-        return active == null ? GameState.UNKNOWN : active.state;
+    public String stateSummary() {
+        if (activeGames.isEmpty()) return GameState.UNKNOWN.name();
+        if (activeGames.size() > 1) return "AMBIGUOUS (" + activeGames.size() + ")";
+        return activeGames.values().iterator().next().state.name();
     }
 
     public long observedGames() { return observedGames; }
 
-    public boolean isActive() {
-        return active != null && isActive(active.state);
-    }
+    public int activeGameCount() { return activeGames.size(); }
+
+    public boolean isActive() { return !activeGames.isEmpty(); }
 
     public void markCompleted() {
-        if (active != null && (active.state == GameState.RESULT_DETECTED
-                || active.state == GameState.PAYMENT_DETECTED)) {
-            active.state = GameState.COMPLETED;
-        }
+        activeGames.values().removeIf(game ->
+                game.state == GameState.COMPLETED || game.state == GameState.INCOMPLETE);
     }
 
     public void reset() {
-        active = null;
+        activeGames.clear();
         observedGames = 0;
     }
 

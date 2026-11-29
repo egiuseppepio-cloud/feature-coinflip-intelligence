@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+- Filter casual CoinFlip chat mentions that do not prove a game was created or started.
+- Keep multiple active game candidates and refuse to associate an unidentified screen/result when more than one candidate is active.
+- Make the legacy history rebuild atomic so a storage failure rolls back the full rebuild and a later startup can retry it.
+- Suppress exact duplicate telemetry observations arriving within a 250 ms window in the same session and source.
+- Add an end-to-end collector -> tracker -> SQLite -> JSON/CSV integration test.
+- Continue to leave HEADS/TAILS unknown unless the server explicitly reports the outcome.
+
 ## 0.1.1
 - Persist reconstructed CoinFlip games instead of collecting telemetry events only.
 - Capture winner, opponent and wager from supported win announcements without guessing HEADS/TAILS.

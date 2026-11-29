@@ -15,6 +15,7 @@ import java.util.*;
 
 public final class TelemetryStore implements AutoCloseable {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final long DUPLICATE_EVENT_WINDOW_MS = 250L;
     private final Connection connection;
 
     public TelemetryStore(Path databaseFile) throws IOException, SQLException {
@@ -67,6 +68,39 @@ public final class TelemetryStore implements AutoCloseable {
         }
     }
 
+    @FunctionalInterface
+    public interface SqlTransaction<T> {
+        T execute() throws SQLException;
+    }
+
+    /**
+     * Runs related storage operations atomically. Exceptions roll back all writes.
+     * The method is synchronized and deliberately rejects nested transactions.
+     */
+    public synchronized <T> T inTransaction(SqlTransaction<T> work) throws SQLException {
+        Objects.requireNonNull(work, "work");
+        boolean originalAutoCommit = connection.getAutoCommit();
+        if (!originalAutoCommit) {
+            throw new SQLException("Nested transactions are not supported");
+        }
+
+        connection.setAutoCommit(false);
+        try {
+            T result = work.execute();
+            connection.commit();
+            return result;
+        } catch (SQLException | RuntimeException | Error failure) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+            throw failure;
+        } finally {
+            connection.setAutoCommit(originalAutoCommit);
+        }
+    }
+
     public synchronized String startSession(String serverFingerprint) throws SQLException {
         String id = UUID.randomUUID().toString();
         try (PreparedStatement statement = connection.prepareStatement(
@@ -90,6 +124,8 @@ public final class TelemetryStore implements AutoCloseable {
     }
 
     public synchronized void saveEvent(String sessionId, TelemetryEvent event) throws SQLException {
+        if (isRecentDuplicate(sessionId, event)) return;
+
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT OR IGNORE INTO events(event_key, session_id, observed_at, source, event_type, payload) VALUES(?,?,?,?,?,?)")) {
             statement.setString(1, event.eventKey());
@@ -102,6 +138,26 @@ public final class TelemetryStore implements AutoCloseable {
         }
     }
 
+    private boolean isRecentDuplicate(String sessionId, TelemetryEvent event) throws SQLException {
+        String normalizedPayload = event.payload() == null
+                ? "" : event.payload().strip().toLowerCase(Locale.ROOT);
+        long from = Math.max(0L, event.observedAt() - DUPLICATE_EVENT_WINDOW_MS);
+        long to = event.observedAt() + DUPLICATE_EVENT_WINDOW_MS;
+
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT 1 FROM events WHERE session_id IS ? AND source=? AND event_type=? "
+                        + "AND lower(trim(payload))=? AND observed_at BETWEEN ? AND ? LIMIT 1")) {
+            statement.setString(1, sessionId);
+            statement.setString(2, event.source());
+            statement.setString(3, event.eventType());
+            statement.setString(4, normalizedPayload);
+            statement.setLong(5, from);
+            statement.setLong(6, to);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
 
     public synchronized List<StoredTelemetryEvent> loadEventsForReconstruction() throws SQLException {
         List<StoredTelemetryEvent> events = new ArrayList<>();

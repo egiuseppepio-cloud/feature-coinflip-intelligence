@@ -29,6 +29,7 @@ class CoinFlipGameTrackerTest {
         assertEquals(created.gameId(), spinning.gameId());
         assertEquals(GameState.ANIMATION.name(), spinning.state());
         assertEquals(2, spinning.eventCount());
+        assertEquals(1, tracker.activeGameCount());
     }
 
     @Test
@@ -53,9 +54,12 @@ class CoinFlipGameTrackerTest {
         CoinFlipGameTracker tracker = new CoinFlipGameTracker();
         tracker.observe("A new CoinFlip challenge has been published", "game", "s", 1L);
 
-        CoinFlipGame result = tracker.observe("The result is HEADS", "game", "s", 2L).orElseThrow();
+        CoinFlipGame result = tracker.observe(
+                "The result is HEADS", "game", "s", 2L
+        ).orElseThrow();
         assertEquals("HEADS", result.outcome());
         assertEquals(GameState.COMPLETED.name(), result.state());
+        assertEquals(0, tracker.activeGameCount());
     }
 
     @Test
@@ -63,26 +67,69 @@ class CoinFlipGameTrackerTest {
         CoinFlipGameTracker tracker = new CoinFlipGameTracker();
         tracker.observe("A new CoinFlip challenge has been published", "game", "s", 1L);
 
-        CoinFlipGame update = tracker.observe("Heads up, the coinflip is still spinning", "game", "s", 2L).orElseThrow();
+        CoinFlipGame update = tracker.observe(
+                "Heads up, the coinflip is still spinning", "game", "s", 2L
+        ).orElseThrow();
         assertNull(update.outcome());
         assertTrue(tracker.isActive());
 
-        CoinFlipGame ambiguous = tracker.observe("Heads or tails?", "game", "s", 3L).orElseThrow();
-        assertNull(ambiguous.outcome());
+        assertTrue(tracker.observe("Heads or tails?", "game", "s", 3L).isEmpty());
+        assertTrue(tracker.isActive());
     }
 
     @Test
     void ignoresGenericCoinflipInventoryScreenTitle() {
         CoinFlipGameTracker tracker = new CoinFlipGameTracker();
-        assertTrue(tracker.observe("CoinFlip GUI: Coinflip (1/1)", "screen", "s", 1L).isEmpty());
+        assertTrue(tracker.observe(
+                "CoinFlip GUI: Coinflip (1/1)", "screen", "s", 1L
+        ).isEmpty());
         assertEquals(GameState.UNKNOWN, tracker.state());
         assertEquals(0, tracker.observedGames());
     }
 
     @Test
+    void ignoresCasualCoinflipChatAndDoesNotMutateActiveGame() {
+        CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+        assertTrue(tracker.observe(
+                "someone coin flip me", "game", "s", 1L
+        ).isEmpty());
+        assertEquals(0, tracker.observedGames());
+
+        CoinFlipGame created = tracker.observe(
+                "You have successfully created a coinflip for $1k",
+                "game", "s", 2L
+        ).orElseThrow();
+        assertTrue(tracker.observe("someone coin flip me", "game", "s", 3L).isEmpty());
+
+        CoinFlipGame spinning = tracker.observe(
+                "CoinFlip GUI: Coinflips - Spinning....", "screen", "s", 4L
+        ).orElseThrow();
+        assertEquals(created.gameId(), spinning.gameId());
+        assertEquals(2, spinning.eventCount());
+    }
+
+    @Test
+    void doesNotGuessWhichConcurrentGameAnUnidentifiedScreenOrOutcomeBelongsTo() {
+        CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+        tracker.observe("You have successfully created a coinflip for $1k", "game", "s", 1L);
+        tracker.observe("You have successfully created a coinflip for $2k", "game", "s", 2L);
+
+        assertEquals(2, tracker.activeGameCount());
+        assertEquals("AMBIGUOUS (2)", tracker.stateSummary());
+        assertTrue(tracker.observe(
+                "CoinFlip GUI: Coinflips - Spinning....", "screen", "s", 3L
+        ).isEmpty());
+        assertTrue(tracker.observe("The result is HEADS", "game", "s", 4L).isEmpty());
+        assertEquals(2, tracker.activeGameCount());
+        assertEquals(2, tracker.observedGames());
+    }
+
+    @Test
     void ignoresUnrelatedMessageWithoutActiveGame() {
         CoinFlipGameTracker tracker = new CoinFlipGameTracker();
-        assertTrue(tracker.observe("The weather is sunny and heads up", "chat", null, 1L).isEmpty());
+        assertTrue(tracker.observe(
+                "The weather is sunny and heads up", "chat", null, 1L
+        ).isEmpty());
         assertEquals(GameState.UNKNOWN, tracker.state());
     }
 }

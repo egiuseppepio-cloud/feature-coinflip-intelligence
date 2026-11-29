@@ -49,16 +49,82 @@ class TelemetryStoreTest {
                     "game-2", null, "COMPLETED", 100L, 200L, "game",
                     null, null, null, null, "HEADS", 200L, 2
             );
-            TelemetryEvent event = new TelemetryEvent("event-1", 200L, "game", "COINFLIP_TEXT", "The result is HEADS");
+            TelemetryEvent event = new TelemetryEvent(
+                    "event-1", 200L, "game", "COINFLIP_TEXT", "The result is HEADS"
+            );
             store.saveGame(game);
             store.saveResult(event, game.gameId(), CoinFlipOutcome.HEADS);
 
             assertEquals(1, store.countResults());
             assertArrayEquals(new long[]{1, 0}, store.outcomeCounts());
-            assertTrue(Files.readString(store.exportCsv(temp.resolve("result.csv"))).contains("HEADS"));
+            assertTrue(Files.readString(
+                    store.exportCsv(temp.resolve("result.csv"))
+            ).contains("HEADS"));
         }
     }
 
+    @Test
+    void deduplicatesOnlyNearIdenticalEventsWithinOneSession() throws Exception {
+        try (TelemetryStore store = new TelemetryStore(temp.resolve("dedupe.sqlite"))) {
+            String sessionA = store.startSession("server-a");
+            String sessionB = store.startSession("server-b");
+
+            store.saveEvent(sessionA, new TelemetryEvent(
+                    "event-a1", 1_000L, "game", "COINFLIP_TEXT", "Same announcement"
+            ));
+            store.saveEvent(sessionA, new TelemetryEvent(
+                    "event-a2", 1_100L, "game", "COINFLIP_TEXT", " same announcement "
+            ));
+            assertEquals(1, store.countEvents());
+
+            store.saveEvent(sessionA, new TelemetryEvent(
+                    "event-a3", 1_400L, "game", "COINFLIP_TEXT", "Same announcement"
+            ));
+            store.saveEvent(sessionB, new TelemetryEvent(
+                    "event-b1", 1_050L, "game", "COINFLIP_TEXT", "Same announcement"
+            ));
+            assertEquals(3, store.countEvents());
+        }
+    }
+
+    @Test
+    void backfillIsAtomicAndCanBeRetriedAfterAStorageFailure() throws Exception {
+        Path database = temp.resolve("atomic-backfill.sqlite");
+        try (TelemetryStore store = new TelemetryStore(database)) {
+            String session = store.startSession("local-test");
+            store.saveEvent(session, new TelemetryEvent(
+                    "legacy-1", 100L, "game", "COINFLIP_TEXT",
+                    "COINFLIP ▶ You have successfully created a coinflip for $1k."
+            ));
+            store.saveEvent(session, new TelemetryEvent(
+                    "legacy-2", 200L, "screen", "COINFLIP_TEXT",
+                    "CoinFlip GUI: Coinflips - Spinning...."
+            ));
+
+            try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + database);
+                 var statement = connection.createStatement()) {
+                statement.execute(
+                        "CREATE TRIGGER fail_game_insert BEFORE INSERT ON games "
+                                + "BEGIN SELECT RAISE(ABORT, 'simulated storage interruption'); END"
+                );
+            }
+
+            CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+            assertThrows(java.sql.SQLException.class,
+                    () -> CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker));
+            assertEquals(0, store.countGames());
+
+            try (var connection = java.sql.DriverManager.getConnection("jdbc:sqlite:" + database);
+                 var statement = connection.createStatement()) {
+                statement.execute("DROP TRIGGER fail_game_insert");
+            }
+
+            assertEquals(1L, CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker));
+            assertEquals(1, store.countGames());
+            assertEquals(0L, CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker));
+            assertEquals(1, store.countGames());
+        }
+    }
 
     @Test
     void backfillsLegacyTelemetryOnceWithoutGuessingCoinSide() throws Exception {
