@@ -24,7 +24,8 @@ Minecraft 26.1 is unobfuscated; this project uses the game classes as shipped an
 - JSON and CSV export.
 - Beta-binomial estimate and Wilson interval; statistical deviations are only validation candidates, never a proven betting edge.
 - Extensible JSON plugin profiles. All bundled plugin profiles are marked unverified and contain no fabricated signatures.
-- JUnit tests for probability calculations and reconstruction.
+- Session-scoped Player Streak Intelligence: `/coinflipintel players` lists observed participants and `/coinflipintel player <nickname>` reports wins/losses, current and longest streaks, opponent counts and chronology warnings. It reads only completed winner announcements from the client GAME channel; ordinary chat and incomplete games are excluded.
+- JUnit tests for probability calculations, reconstruction, PSI streak analysis and SQLite evidence filtering.
 - GitHub Actions build with Java 25.
 
 ## Build
@@ -40,7 +41,10 @@ The JAR is produced in `build/libs/`. GitHub Actions uploads the build artifact 
 3. Put `coinflip-intelligence-*.jar` in the instance `mods` directory.
 4. Launch and use `/coinflipintel`.
 
-Commands: `/coinflipintel stats`, `/coinflipintel prediction`, `/coinflipintel plugin`, `/coinflipintel history`, `/coinflipintel hud`, `/coinflipintel export`, `/coinflipintel reset`.
+Commands: `/coinflipintel stats`, `/coinflipintel prediction`, `/coinflipintel plugin`, `/coinflipintel history`, `/coinflipintel hud`, `/coinflipintel export`, `/coinflipintel reset`, `/coinflipintel players`, `/coinflipintel player <nickname>`.
+
+## Player Streak Intelligence test notes
+PSI is session-scoped to the current Minecraft connection. It does not merge the three client windows, and it does not import verbal claims such as the reported 14-loss `selofy` streak. Only completed winner announcements observed through the GAME message channel are included. Validate the BoxPvP announcement source and exact grammar during the first live test; if no eligible message is observed, PSI correctly reports no eligible sample.
 
 ## Important limitations
 The client cannot read hidden server-side plugin state, RNG seeds, private inventories or data never sent to it. This baseline does not hook arbitrary raw packets or sounds. GUI collection is limited to visible screen titles. Profile matching remains UNKNOWN until real signatures are documented and added. Past outcomes do not make an independent fair RNG predictable.

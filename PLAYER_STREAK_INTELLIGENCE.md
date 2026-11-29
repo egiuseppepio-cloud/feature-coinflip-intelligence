@@ -1,6 +1,6 @@
 # Player Streak Intelligence
 
-**Status:** design specification; not implemented or connected to live statistics yet  
+**Status:** initial session-scoped analyzer and local commands implemented; BoxPvP live source/grammar validation and cross-session identity remain pending  
 **Target:** CoinFlip Intelligence 1.0  
 **Runtime target:** Minecraft Java 26.1 exactly, Java 25, Fabric
 
@@ -164,7 +164,13 @@ The UI must clearly separate VERIFIED results from unverified claims. It must no
 19. Multi-player/time-window searches apply selection/multiple-testing correction before anomaly language.
 20. No streak length changes the independent fair next-flip baseline of 50%.
 
-## 11. Implementation sequence
+## 11. Current implementation boundary
+
+The current branch includes `PlayerStreakAnalyzer`, a read-only projection from existing `games` rows, SQLite queries scoped to the current observer session, and local `/coinflipintel players` / `/coinflipintel player <nickname>` commands. It admits only rows with `state=COMPLETED`, explicit winner/opponent, and `source=game`; chat-source rows, incomplete rows, other sessions, and repeated local game IDs are excluded by the analyzer. Timestamp collisions are surfaced as unreliable chronology.
+
+This first implementation does not prove that the GAME channel/regex covers every BoxPvP announcement. The live test must verify that the expected winner messages arrive through that channel. It also does not merge separate Minecraft clients or reconstruct missing results. The `selofy` verbal report remains UNVERIFIED and is not imported.
+
+## 12. Implementation sequence
 
 1. Validate BoxPvP's actual winner announcement with an anonymized server-message fixture and source-channel provenance.
 2. Introduce a typed, read-only `PlayerGameResult` projection; keep it separate from `CoinFlipOutcome`.

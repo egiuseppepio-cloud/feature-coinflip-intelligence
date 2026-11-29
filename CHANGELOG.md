@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-11-29
+- Add first session-scoped Player Streak Intelligence implementation and local player commands.
+- Add SQLite projection filtering for completed GAME-channel winner announcements.
+- Add W/L streak, distinct-opponent, duplicate-ID and timestamp-order analysis.
+- Add regression tests for evidence filtering and player streak calculations.
+
 ## Unreleased
 - Add session-scoped Player Streak Intelligence commands: `/coinflipintel players` and `/coinflipintel player <nickname>`.
 - Derive W/L records only from completed winner announcements received through the client GAME message channel; exclude chat-source, incomplete and ambiguous records.
