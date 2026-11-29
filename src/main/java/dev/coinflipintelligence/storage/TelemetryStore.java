@@ -2,6 +2,7 @@ package dev.coinflipintelligence.storage;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
 import dev.coinflipintelligence.model.TelemetryEvent;
 
@@ -33,6 +34,35 @@ public final class TelemetryStore implements AutoCloseable {
             statement.execute("CREATE TABLE IF NOT EXISTS predictions (prediction_id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, phase TEXT NOT NULL, sample_size INTEGER NOT NULL, probability_heads REAL NOT NULL, probability_tails REAL NOT NULL, recommendation TEXT NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS model_performance (model_id TEXT NOT NULL, evaluated_at INTEGER NOT NULL, sample_size INTEGER NOT NULL, brier_score REAL, log_loss REAL, calibration_error REAL)");
             statement.execute("CREATE TABLE IF NOT EXISTS rake_history (observed_at INTEGER NOT NULL, amount REAL, currency TEXT, source TEXT)");
+        }
+
+        // Forward-compatible migration for databases created by 0.1.0.
+        ensureColumn("games", "source", "TEXT");
+        ensureColumn("games", "amount", "TEXT");
+        ensureColumn("games", "creator", "TEXT");
+        ensureColumn("games", "winner", "TEXT");
+        ensureColumn("games", "opponent", "TEXT");
+        ensureColumn("games", "outcome", "TEXT");
+        ensureColumn("games", "last_observed_at", "INTEGER NOT NULL DEFAULT 0");
+        ensureColumn("games", "event_count", "INTEGER NOT NULL DEFAULT 0");
+        ensureColumn("results", "game_id", "TEXT");
+    }
+
+    private void ensureColumn(String table, String column, String definition) throws SQLException {
+        boolean exists = false;
+        try (Statement statement = connection.createStatement();
+             ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (columns.next()) {
+                if (column.equalsIgnoreCase(columns.getString("name"))) {
+                    exists = true;
+                    break;
+                }
+            }
+        }
+        if (!exists) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+            }
         }
     }
 
@@ -71,12 +101,46 @@ public final class TelemetryStore implements AutoCloseable {
         }
     }
 
-    public synchronized void saveResult(TelemetryEvent event, CoinFlipOutcome outcome) throws SQLException {
+    public synchronized void saveGame(CoinFlipGame game) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT OR IGNORE INTO results(event_key, observed_at, outcome) VALUES(?,?,?)")) {
+                "INSERT INTO games(game_id, session_id, state, started_at, ended_at, source, amount, creator, winner, opponent, outcome, last_observed_at, event_count) "
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                        + "ON CONFLICT(game_id) DO UPDATE SET "
+                        + "session_id=COALESCE(excluded.session_id,games.session_id), state=excluded.state, "
+                        + "ended_at=COALESCE(excluded.ended_at,games.ended_at), source=COALESCE(excluded.source,games.source), "
+                        + "amount=COALESCE(excluded.amount,games.amount), creator=COALESCE(excluded.creator,games.creator), "
+                        + "winner=COALESCE(excluded.winner,games.winner), opponent=COALESCE(excluded.opponent,games.opponent), "
+                        + "outcome=COALESCE(excluded.outcome,games.outcome), last_observed_at=excluded.last_observed_at, "
+                        + "event_count=MAX(games.event_count,excluded.event_count)")) {
+            statement.setString(1, game.gameId());
+            statement.setString(2, game.sessionId());
+            statement.setString(3, game.state());
+            statement.setLong(4, game.startedAt());
+            if (game.endedAt() == null) statement.setNull(5, Types.BIGINT);
+            else statement.setLong(5, game.endedAt());
+            statement.setString(6, game.source());
+            statement.setString(7, game.amount());
+            statement.setString(8, game.creator());
+            statement.setString(9, game.winner());
+            statement.setString(10, game.opponent());
+            statement.setString(11, game.outcome());
+            statement.setLong(12, game.lastObservedAt());
+            statement.setInt(13, game.eventCount());
+            statement.executeUpdate();
+        }
+    }
+
+    public synchronized void saveResult(TelemetryEvent event, CoinFlipOutcome outcome) throws SQLException {
+        saveResult(event, null, outcome);
+    }
+
+    public synchronized void saveResult(TelemetryEvent event, String gameId, CoinFlipOutcome outcome) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT OR IGNORE INTO results(event_key, game_id, observed_at, outcome) VALUES(?,?,?,?)")) {
             statement.setString(1, event.eventKey());
-            statement.setLong(2, event.observedAt());
-            statement.setString(3, outcome.name());
+            statement.setString(2, gameId);
+            statement.setLong(3, event.observedAt());
+            statement.setString(4, outcome.name());
             statement.executeUpdate();
         }
     }
@@ -96,9 +160,10 @@ public final class TelemetryStore implements AutoCloseable {
 
     public synchronized long countEvents() throws SQLException { return count("events"); }
     public synchronized long countResults() throws SQLException { return count("results"); }
+    public synchronized long countGames() throws SQLException { return count("games"); }
 
     private long count(String table) throws SQLException {
-        if (!Set.of("events", "results").contains(table)) throw new IllegalArgumentException("Unsupported table");
+        if (!Set.of("events", "results", "games").contains(table)) throw new IllegalArgumentException("Unsupported table");
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
             return result.next() ? result.getLong(1) : 0L;
@@ -136,13 +201,25 @@ public final class TelemetryStore implements AutoCloseable {
         return destination;
     }
 
+    /**
+     * Exports every reconstructed game, including games whose server messages
+     * did not reveal the coin side. An empty outcome is deliberate, not a loss.
+     */
     public synchronized Path exportCsv(Path destination) throws SQLException, IOException {
-        StringBuilder csv = new StringBuilder("observed_at,outcome,event_key\n");
+        StringBuilder csv = new StringBuilder(
+                "game_id,started_at,observed_at,state,amount,creator,winner,opponent,outcome,event_key,source,event_count\n");
+        String sql = "SELECT g.game_id,g.started_at,g.last_observed_at,g.state,g.amount,g.creator,g.winner,g.opponent,"
+                + "COALESCE(r.outcome,g.outcome) AS outcome,r.event_key,g.source,g.event_count "
+                + "FROM games g LEFT JOIN results r ON r.game_id=g.game_id ORDER BY g.started_at";
         try (Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery("SELECT observed_at,outcome,event_key FROM results ORDER BY observed_at")) {
+             ResultSet result = statement.executeQuery(sql)) {
             while (result.next()) {
-                csv.append(result.getLong(1)).append(',').append(result.getString(2)).append(',')
-                        .append(csvEscape(result.getString(3))).append('\n');
+                List<String> values = new ArrayList<>();
+                for (int i = 1; i <= 12; i++) {
+                    Object value = result.getObject(i);
+                    values.add(csvEscape(value == null ? "" : value.toString()));
+                }
+                csv.append(String.join(",", values)).append('\n');
             }
         }
         Files.createDirectories(destination.toAbsolutePath().getParent());
@@ -171,7 +248,10 @@ public final class TelemetryStore implements AutoCloseable {
 
     private static String csvEscape(String value) {
         if (value == null) return "";
-        return "\"" + value.replace("\"", "\"\"") + "\"";
+        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 
     @Override

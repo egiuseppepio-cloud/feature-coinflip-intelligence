@@ -1,6 +1,7 @@
 package dev.coinflipintelligence.runtime;
 
 import dev.coinflipintelligence.fingerprint.PluginFingerprintEngine;
+import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
 import dev.coinflipintelligence.model.TelemetryEvent;
 import dev.coinflipintelligence.reconstruction.CoinFlipGameTracker;
@@ -41,6 +42,7 @@ public final class CoinFlipRuntime {
 
     public void onJoin() {
         if (store == null) return;
+        tracker.reset();
         try {
             sessionId = store.startSession("unidentified-local-session");
         } catch (SQLException exception) {
@@ -53,6 +55,7 @@ public final class CoinFlipRuntime {
         try {
             store.endSession(sessionId);
             sessionId = null;
+            tracker.reset();
         } catch (SQLException exception) {
             dev.coinflipintelligence.CoinFlipIntelligenceClient.LOGGER.error("Unable to close telemetry session", exception);
         }
@@ -63,13 +66,23 @@ public final class CoinFlipRuntime {
         if (event == null) return;
         try {
             if (store != null) store.saveEvent(sessionId, event);
-            Optional<CoinFlipOutcome> result = tracker.accept(event.payload());
-            if (result.isPresent()) {
-                if (store != null) store.saveResult(event, result.get());
+
+            Optional<CoinFlipGame> reconstructed = tracker.observe(
+                    event.payload(), event.source(), sessionId, event.observedAt()
+            );
+            if (reconstructed.isEmpty()) return;
+
+            CoinFlipGame game = reconstructed.get();
+            if (store != null) store.saveGame(game);
+            if (game.outcome() != null) {
+                CoinFlipOutcome outcome = CoinFlipOutcome.valueOf(game.outcome());
+                if (store != null) store.saveResult(event, game.gameId(), outcome);
                 tracker.markCompleted();
             }
         } catch (SQLException exception) {
             dev.coinflipintelligence.CoinFlipIntelligenceClient.LOGGER.error("Unable to persist CoinFlip observation", exception);
+        } catch (IllegalArgumentException exception) {
+            dev.coinflipintelligence.CoinFlipIntelligenceClient.LOGGER.warn("Ignoring unsupported CoinFlip outcome", exception);
         }
     }
 
@@ -94,8 +107,9 @@ public final class CoinFlipRuntime {
     public String hudSummary() {
         try {
             long events = store == null ? 0 : store.countEvents();
+            long games = store == null ? 0 : store.countGames();
             long results = store == null ? 0 : store.countResults();
-            return "Eventi: " + events + " | Esiti: " + results + " | Stato: " + tracker.state();
+            return "Eventi: " + events + " | Partite: " + games + " | Esiti: " + results + " | Stato: " + tracker.state();
         } catch (SQLException exception) {
             return "Storage non disponibile | Stato: " + tracker.state();
         }
@@ -150,6 +164,7 @@ public final class CoinFlipRuntime {
     public String historySummary() {
         try {
             return "Storico locale: " + (store == null ? 0 : store.countEvents()) + " eventi, "
+                    + (store == null ? 0 : store.countGames()) + " partite, "
                     + (store == null ? 0 : store.countResults()) + " esiti. Database: config/coinflip-intelligence/history.sqlite.";
         } catch (SQLException exception) {
             return "Storico non disponibile.";
