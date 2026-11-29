@@ -46,7 +46,13 @@ public final class CoinFlipGameTracker {
     public GameState state() { return state; }
     public long observedGames() { return observedGames; }
     public boolean isActive() {
-        return state != GameState.UNKNOWN && state != GameState.COMPLETED && state != GameState.INCOMPLETE;
+        return state != GameState.UNKNOWN && state != GameState.COMPLETED
+                && state != GameState.INCOMPLETE && state != GameState.RESULT_DETECTED;
+    }
+    public void markCompleted() {
+        if (state == GameState.RESULT_DETECTED || state == GameState.PAYMENT_DETECTED) {
+            state = GameState.COMPLETED;
+        }
     }
     public void reset() { state = GameState.UNKNOWN; observedGames = 0; }
 }
