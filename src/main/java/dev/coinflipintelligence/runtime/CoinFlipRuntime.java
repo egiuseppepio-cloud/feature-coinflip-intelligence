@@ -3,6 +3,7 @@ package dev.coinflipintelligence.runtime;
 import dev.coinflipintelligence.fingerprint.PluginFingerprintEngine;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
+import dev.coinflipintelligence.model.GameStateTransition;
 import dev.coinflipintelligence.model.TelemetryEvent;
 import dev.coinflipintelligence.reconstruction.CoinFlipHistoryRebuilder;
 import dev.coinflipintelligence.reconstruction.CoinFlipGameTracker;
@@ -15,10 +16,16 @@ import net.minecraft.client.Minecraft;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 public final class CoinFlipRuntime {
+    private static final long DEFAULT_GAME_INACTIVITY_TIMEOUT_MS = 10L * 60L * 1000L;
+    private static final long LIFECYCLE_SWEEP_INTERVAL_MS = 5_000L;
+
     private final TelemetryStore store;
     private final TelemetryCollector collector = new TelemetryCollector();
     private final CoinFlipGameTracker tracker = new CoinFlipGameTracker();
@@ -26,6 +33,8 @@ public final class CoinFlipRuntime {
     private final PluginFingerprintEngine fingerprintEngine = new PluginFingerprintEngine();
     private final Path configDirectory;
     private String sessionId;
+    private final Map<String, CoinFlipGame> pendingLifecycleGames = new LinkedHashMap<>();
+    private long lastLifecycleSweepAt;
     private boolean hudVisible = true;
     private String lastScreenTitle = "";
 
@@ -49,6 +58,8 @@ public final class CoinFlipRuntime {
     public void onJoin() {
         if (store == null) return;
         tracker.reset();
+        pendingLifecycleGames.clear();
+        lastLifecycleSweepAt = 0L;
         try {
             sessionId = store.startSession("unidentified-local-session");
         } catch (SQLException exception) {
@@ -79,12 +90,8 @@ public final class CoinFlipRuntime {
             if (reconstructed.isEmpty()) return;
 
             CoinFlipGame game = reconstructed.get();
-            if (store != null) store.saveGame(game);
-            if (game.outcome() != null) {
-                CoinFlipOutcome outcome = CoinFlipOutcome.valueOf(game.outcome());
-                if (store != null) store.saveResult(event, game.gameId(), outcome);
-                tracker.markCompleted();
-            }
+            persistPendingChanges(game, event);
+            if (game.outcome() != null) tracker.markCompleted();
         } catch (SQLException exception) {
             dev.coinflipintelligence.CoinFlipIntelligenceClient.LOGGER.error("Unable to persist CoinFlip observation", exception);
         } catch (IllegalArgumentException exception) {
@@ -93,6 +100,7 @@ public final class CoinFlipRuntime {
     }
 
     public void onTick(Minecraft client) {
+        sweepGameLifecycle(System.currentTimeMillis());
         if (client.screen == null) {
             lastScreenTitle = "";
             return;
@@ -105,6 +113,54 @@ public final class CoinFlipRuntime {
                 onMessage("CoinFlip GUI: " + title, "screen");
             }
         }
+    }
+
+    private void sweepGameLifecycle(long now) {
+        if (now < lastLifecycleSweepAt
+                || now - lastLifecycleSweepAt < LIFECYCLE_SWEEP_INTERVAL_MS) {
+            return;
+        }
+        lastLifecycleSweepAt = now;
+
+        for (CoinFlipGame expired : tracker.expireInactiveGames(
+                now, DEFAULT_GAME_INACTIVITY_TIMEOUT_MS)) {
+            pendingLifecycleGames.put(expired.gameId(), expired);
+        }
+
+        try {
+            persistPendingChanges(null, null);
+        } catch (SQLException exception) {
+            dev.coinflipintelligence.CoinFlipIntelligenceClient.LOGGER.error(
+                    "Unable to persist incomplete CoinFlip lifecycle state", exception);
+        }
+    }
+
+    /**
+     * Persists the latest game snapshot and its transition audit in one SQLite
+     * transaction. Pending entries are retained in memory if persistence fails.
+     */
+    private void persistPendingChanges(CoinFlipGame latestGame, TelemetryEvent resultEvent)
+            throws SQLException {
+        List<GameStateTransition> transitions = tracker.pendingTransitions();
+        if (store == null) {
+            pendingLifecycleGames.clear();
+            tracker.clearPendingTransitions();
+            return;
+        }
+
+        store.inTransaction(() -> {
+            if (latestGame != null) store.saveGame(latestGame);
+            for (CoinFlipGame pending : pendingLifecycleGames.values()) store.saveGame(pending);
+            store.saveStateTransitions(transitions);
+            if (latestGame != null && latestGame.outcome() != null && resultEvent != null) {
+                store.saveResult(resultEvent, latestGame.gameId(),
+                        CoinFlipOutcome.valueOf(latestGame.outcome()));
+            }
+            return null;
+        });
+
+        pendingLifecycleGames.clear();
+        tracker.clearPendingTransitions();
     }
 
     public boolean isHudVisible() { return hudVisible; }

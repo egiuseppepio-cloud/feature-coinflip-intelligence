@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
+import dev.coinflipintelligence.model.GameStateTransition;
 import dev.coinflipintelligence.model.TelemetryEvent;
 import dev.coinflipintelligence.model.StoredTelemetryEvent;
 
@@ -36,6 +37,7 @@ public final class TelemetryStore implements AutoCloseable {
             statement.execute("CREATE TABLE IF NOT EXISTS predictions (prediction_id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, phase TEXT NOT NULL, sample_size INTEGER NOT NULL, probability_heads REAL NOT NULL, probability_tails REAL NOT NULL, recommendation TEXT NOT NULL)");
             statement.execute("CREATE TABLE IF NOT EXISTS model_performance (model_id TEXT NOT NULL, evaluated_at INTEGER NOT NULL, sample_size INTEGER NOT NULL, brier_score REAL, log_loss REAL, calibration_error REAL)");
             statement.execute("CREATE TABLE IF NOT EXISTS rake_history (observed_at INTEGER NOT NULL, amount REAL, currency TEXT, source TEXT)");
+            statement.execute("CREATE TABLE IF NOT EXISTS game_state_transitions (transition_id INTEGER PRIMARY KEY AUTOINCREMENT, game_id TEXT NOT NULL, session_id TEXT, from_state TEXT, to_state TEXT NOT NULL, transitioned_at INTEGER NOT NULL, reason TEXT NOT NULL, UNIQUE(game_id,to_state,transitioned_at))");
         }
 
         // Forward-compatible migration for databases created by 0.1.0.
@@ -212,6 +214,28 @@ public final class TelemetryStore implements AutoCloseable {
         }
     }
 
+    public synchronized void saveStateTransitions(List<GameStateTransition> transitions) throws SQLException {
+        if (transitions == null || transitions.isEmpty()) return;
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT OR IGNORE INTO game_state_transitions(game_id,session_id,from_state,to_state,transitioned_at,reason) VALUES(?,?,?,?,?,?)")) {
+            for (GameStateTransition transition : transitions) {
+                statement.setString(1, transition.gameId());
+                statement.setString(2, transition.sessionId());
+                if (transition.fromState() == null) statement.setNull(3, Types.VARCHAR);
+                else statement.setString(3, transition.fromState());
+                statement.setString(4, transition.toState());
+                statement.setLong(5, transition.transitionedAt());
+                statement.setString(6, transition.reason());
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
+    }
+
+    public synchronized long countStateTransitions() throws SQLException {
+        return count("game_state_transitions");
+    }
+
     public synchronized void saveResult(TelemetryEvent event, CoinFlipOutcome outcome) throws SQLException {
         saveResult(event, null, outcome);
     }
@@ -245,7 +269,7 @@ public final class TelemetryStore implements AutoCloseable {
     public synchronized long countGames() throws SQLException { return count("games"); }
 
     private long count(String table) throws SQLException {
-        if (!Set.of("events", "results", "games").contains(table)) throw new IllegalArgumentException("Unsupported table");
+        if (!Set.of("events", "results", "games", "game_state_transitions").contains(table)) throw new IllegalArgumentException("Unsupported table");
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
             return result.next() ? result.getLong(1) : 0L;
@@ -275,7 +299,7 @@ public final class TelemetryStore implements AutoCloseable {
 
     public synchronized Path exportJson(Path destination) throws SQLException, IOException {
         Map<String, Object> output = new LinkedHashMap<>();
-        for (String table : List.of("events", "results", "predictions", "server_sessions", "games")) {
+        for (String table : List.of("events", "results", "predictions", "server_sessions", "games", "game_state_transitions")) {
             output.put(table, readRows(table));
         }
         Files.createDirectories(destination.toAbsolutePath().getParent());
@@ -310,7 +334,7 @@ public final class TelemetryStore implements AutoCloseable {
     }
 
     private List<Map<String, Object>> readRows(String table) throws SQLException {
-        if (!Set.of("events", "results", "predictions", "server_sessions", "games").contains(table)) {
+        if (!Set.of("events", "results", "predictions", "server_sessions", "games", "game_state_transitions").contains(table)) {
             throw new IllegalArgumentException("Unsupported export table");
         }
         List<Map<String, Object>> rows = new ArrayList<>();

@@ -43,17 +43,21 @@ public final class CoinFlipHistoryRebuilder {
                             stored.event().observedAt()
                     );
 
-                    if (reconstructed.isEmpty()) continue;
-                    CoinFlipGame game = reconstructed.get();
-                    store.saveGame(game);
-                    if (tracker.observedGames() > gamesBefore) rebuiltGames++;
+                    if (reconstructed.isPresent()) {
+                        CoinFlipGame game = reconstructed.get();
+                        store.saveGame(game);
+                        if (tracker.observedGames() > gamesBefore) rebuiltGames++;
 
-                    if (game.outcome() != null) {
-                        store.saveResult(
-                                stored.event(), game.gameId(),
-                                CoinFlipOutcome.valueOf(game.outcome())
-                        );
+                        if (game.outcome() != null) {
+                            store.saveResult(
+                                    stored.event(), game.gameId(),
+                                    CoinFlipOutcome.valueOf(game.outcome())
+                            );
+                        }
                     }
+
+                    store.saveStateTransitions(tracker.pendingTransitions());
+                    tracker.clearPendingTransitions();
                 }
                 return rebuiltGames;
             });

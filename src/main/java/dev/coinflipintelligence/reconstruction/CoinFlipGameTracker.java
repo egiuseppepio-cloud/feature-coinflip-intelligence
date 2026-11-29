@@ -3,7 +3,9 @@ package dev.coinflipintelligence.reconstruction;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.GameState;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +44,7 @@ public final class CoinFlipGameTracker {
             Pattern.compile("(?i)\\b(?:spinning|flipping|rolling|animation)\\b");
 
     private final Map<String, MutableGame> activeGames = new LinkedHashMap<>();
+    private final List<GameStateTransition> pendingTransitions = new ArrayList<>();
     private long observedGames;
 
     /**
@@ -76,6 +79,8 @@ public final class CoinFlipGameTracker {
             completed.opponent = win.group(3);
             completed.endedAt = observedAt;
             completed.eventCount = 1;
+            recordTransition(completed, null, GameState.COMPLETED, observedAt,
+                    "Explicit winner announcement observed; directional outcome remains unknown unless stated separately");
             observedGames++;
             return Optional.of(completed.snapshot());
         }
@@ -87,6 +92,8 @@ public final class CoinFlipGameTracker {
             Matcher amount = AMOUNT_FOR.matcher(message);
             if (amount.find()) created.amount = normalizeAmount(amount.group(1));
             if (message.toLowerCase(Locale.ROOT).contains("you have")) created.creator = "YOU";
+            recordTransition(created, null, GameState.PUBLISHED, observedAt,
+                    "Explicit CoinFlip creation announcement observed");
             activeGames.put(created.gameId, created);
             observedGames++;
             return Optional.of(created.snapshot());
@@ -104,6 +111,8 @@ public final class CoinFlipGameTracker {
             // it cannot be linked if multiple candidates are already active.
             if (spinningSignal && activeGames.isEmpty()) {
                 target = new MutableGame(sessionId, source, observedAt, GameState.DISCOVERED);
+                recordTransition(target, null, GameState.DISCOVERED, observedAt,
+                        "Spinning screen observed without a preceding creation announcement");
                 activeGames.put(target.gameId, target);
                 observedGames++;
                 return Optional.of(target.snapshot());
@@ -122,17 +131,81 @@ public final class CoinFlipGameTracker {
             );
             target.outcome = normalizeOutcome(side);
             if (target.outcome != null) {
-                target.state = GameState.COMPLETED;
+                transition(target, GameState.COMPLETED, observedAt,
+                        "Explicit directional outcome observed: " + target.outcome);
                 target.endedAt = observedAt;
                 activeGames.remove(target.gameId);
             }
         } else if (acceptedSignal) {
-            target.state = GameState.ACCEPTED;
+            transition(target, GameState.ACCEPTED, observedAt,
+                    "Explicit acceptance signal observed");
         } else if (spinningSignal) {
-            target.state = GameState.ANIMATION;
+            transition(target, GameState.ANIMATION, observedAt,
+                    "CoinFlip spinning/animation signal observed");
         }
 
         return Optional.of(target.snapshot());
+    }
+
+    private void transition(
+            MutableGame game, GameState next, long observedAt, String reason
+    ) {
+        if (game.state == next) return;
+        GameState previous = game.state;
+        game.state = next;
+        recordTransition(game, previous, next, observedAt, reason);
+    }
+
+    private void recordTransition(
+            MutableGame game, GameState from, GameState to, long transitionedAt, String reason
+    ) {
+        pendingTransitions.add(new GameStateTransition(
+                game.gameId,
+                game.sessionId,
+                from == null ? null : from.name(),
+                to.name(),
+                transitionedAt,
+                reason
+        ));
+    }
+
+    /**
+     * Marks games with no supported observations for the supplied interval as
+     * INCOMPLETE. It never converts inactivity into a successful completion.
+     * The returned snapshots are terminal records ready for persistence.
+     */
+    public List<CoinFlipGame> expireInactiveGames(long now, long inactivityTimeoutMs) {
+        if (inactivityTimeoutMs <= 0) {
+            throw new IllegalArgumentException("inactivityTimeoutMs must be positive");
+        }
+
+        List<CoinFlipGame> expired = new ArrayList<>();
+        List<String> expiredIds = new ArrayList<>();
+        for (MutableGame game : activeGames.values()) {
+            if (now < game.lastObservedAt) continue;
+            long inactiveFor = now - game.lastObservedAt;
+            if (inactiveFor < inactivityTimeoutMs) continue;
+
+            GameState previous = game.state;
+            game.state = GameState.INCOMPLETE;
+            game.endedAt = now;
+            recordTransition(game, previous, GameState.INCOMPLETE, now,
+                    "No supported observation for " + inactiveFor
+                            + " ms; previous state was " + previous.name());
+            expired.add(game.snapshot());
+            expiredIds.add(game.gameId);
+        }
+
+        for (String gameId : expiredIds) activeGames.remove(gameId);
+        return List.copyOf(expired);
+    }
+
+    public List<GameStateTransition> pendingTransitions() {
+        return List.copyOf(pendingTransitions);
+    }
+
+    public void clearPendingTransitions() {
+        pendingTransitions.clear();
     }
 
     private MutableGame onlyActiveGame() {
@@ -182,6 +255,7 @@ public final class CoinFlipGameTracker {
 
     public void reset() {
         activeGames.clear();
+        pendingTransitions.clear();
         observedGames = 0;
     }
 

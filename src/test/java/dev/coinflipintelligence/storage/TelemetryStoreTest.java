@@ -2,6 +2,7 @@ package dev.coinflipintelligence.storage;
 
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
+import dev.coinflipintelligence.model.GameStateTransition;
 import dev.coinflipintelligence.model.TelemetryEvent;
 import dev.coinflipintelligence.reconstruction.CoinFlipHistoryRebuilder;
 import dev.coinflipintelligence.reconstruction.CoinFlipGameTracker;
@@ -146,6 +147,7 @@ class TelemetryStoreTest {
             CoinFlipGameTracker tracker = new CoinFlipGameTracker();
             assertEquals(2L, CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker));
             assertEquals(2L, store.countGames());
+            assertEquals(3L, store.countStateTransitions());
             assertEquals(0L, store.countResults());
             String csv = Files.readString(store.exportCsv(temp.resolve("backfill.csv")));
             assertTrue(csv.contains("$1K"));
@@ -154,6 +156,26 @@ class TelemetryStoreTest {
 
             assertEquals(0L, CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker));
             assertEquals(2L, store.countGames());
+            assertEquals(3L, store.countStateTransitions());
+            String json = Files.readString(store.exportJson(temp.resolve("backfill.json")));
+            assertTrue(json.contains("game_state_transitions"));
+        }
+    }
+
+    @Test
+    void savesLifecycleTransitionAuditIdempotently() throws Exception {
+        try (TelemetryStore store = new TelemetryStore(temp.resolve("transitions.sqlite"))) {
+            var transition = new GameStateTransition(
+                    "game-timeout", "session-a", "ANIMATION", "INCOMPLETE",
+                    10_000L, "No supported observation for 10000 ms; previous state was ANIMATION"
+            );
+            store.saveStateTransitions(java.util.List.of(transition, transition));
+            assertEquals(1L, store.countStateTransitions());
+
+            String json = Files.readString(store.exportJson(temp.resolve("transitions.json")));
+            assertTrue(json.contains("INCOMPLETE"));
+            assertTrue(json.contains("game-timeout"));
+            assertTrue(json.contains("10000 ms"));
         }
     }
 

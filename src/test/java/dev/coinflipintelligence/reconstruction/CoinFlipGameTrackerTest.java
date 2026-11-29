@@ -132,4 +132,48 @@ class CoinFlipGameTrackerTest {
         ).isEmpty());
         assertEquals(GameState.UNKNOWN, tracker.state());
     }
+    @Test
+    void expiresInactiveGameAsIncompleteAndKeepsAnAuditReason() {
+        CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+        CoinFlipGame created = tracker.observe(
+                "You have successfully created a coinflip for $1k",
+                "game", "session-timeout", 100L
+        ).orElseThrow();
+
+        assertEquals(1, tracker.pendingTransitions().size());
+        assertNull(tracker.pendingTransitions().get(0).fromState());
+        assertEquals(GameState.PUBLISHED.name(), tracker.pendingTransitions().get(0).toState());
+        tracker.clearPendingTransitions();
+
+        CoinFlipGame spinning = tracker.observe(
+                "CoinFlip GUI: Coinflips - Spinning....",
+                "screen", "session-timeout", 200L
+        ).orElseThrow();
+        assertEquals(created.gameId(), spinning.gameId());
+        tracker.clearPendingTransitions();
+
+        assertTrue(tracker.expireInactiveGames(10_199L, 10_000L).isEmpty());
+        assertEquals(1, tracker.activeGameCount());
+
+        var expired = tracker.expireInactiveGames(10_200L, 10_000L);
+        assertEquals(1, expired.size());
+        assertEquals(GameState.INCOMPLETE.name(), expired.get(0).state());
+        assertEquals(10_200L, expired.get(0).endedAt());
+        assertEquals(200L, expired.get(0).lastObservedAt());
+        assertEquals(0, tracker.activeGameCount());
+
+        var transition = tracker.pendingTransitions().get(0);
+        assertEquals(GameState.ANIMATION.name(), transition.fromState());
+        assertEquals(GameState.INCOMPLETE.name(), transition.toState());
+        assertTrue(transition.reason().contains("10000 ms"));
+        assertTrue(transition.reason().contains("ANIMATION"));
+    }
+
+    @Test
+    void rejectsNonPositiveInactivityTimeout() {
+        CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+        assertThrows(IllegalArgumentException.class,
+                () -> tracker.expireInactiveGames(100L, 0L));
+    }
+
 }
