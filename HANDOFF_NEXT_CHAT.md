@@ -6,7 +6,7 @@
 **Branch:** feature/coinflip-intelligence  
 **PR:** #1 — OPEN, DRAFT, NOT MERGED  
 **Target immutabile:** Minecraft Java 26.1 esatto, Java 25, Fabric  
-**Documenti correlati:** [ROADMAP.md](ROADMAP.md) · [PROMPT_NEXT_CHAT.md](PROMPT_NEXT_CHAT.md)
+**Documenti correlati:** [ROADMAP.md](ROADMAP.md) · [PROMPT_NEXT_CHAT.md](PROMPT_NEXT_CHAT.md) · [PLAYER_STREAK_INTELLIGENCE.md](PLAYER_STREAK_INTELLIGENCE.md)
 
 > Questo è il documento operativo corrente. La cronologia precedente alla 0.1.3 è riassunta qui e non deve prevalere sullo stato live. Prima di ogni intervento verificare sempre il repository, il branch e i sorgenti attuali.
 
@@ -388,10 +388,21 @@ La 1.0 può essere dichiarata pronta soltanto quando:
 
 ---
 
+## 9. Player Streak Intelligence — specificata, non implementata
+
+Vedere [PLAYER_STREAK_INTELLIGENCE.md](PLAYER_STREAK_INTELLIGENCE.md) per contratto dati, criteri di ammissione, identità, scope, regole di streak, interpretazione statistica e test.
+
+Caso riferito: `selofy`, 14 sconfitte dichiarate nella stessa sessione contro 14 avversari distinti, fonte verbale. Stato UNVERIFIED; non è evidenza acquisita, non è fixture positiva e non deve entrare in `games`, `results`, `players`, training o previsioni.
+
+Distinzione di schema:
+- `results` resta riservata a HEADS/TAILS.
+- PSI usa una proiezione player-level WIN/LOSS/UNKNOWN da match completati con partecipanti e vincitore espliciti.
+- Niente aggregazione fra i tre client se manca un canonical server match ID: una stessa comunicazione pubblica può essere osservata da tutte e tre le finestre.
+
 ## 10. Prossimo passo
 
-La prossima chat deve usare PROMPT_NEXT_CHAT.md come istruzione di lavoro e ROADMAP.md come checklist vincolante.
+La prossima chat deve usare PROMPT_NEXT_CHAT.md come istruzione di lavoro, ROADMAP.md come checklist vincolante e PLAYER_STREAK_INTELLIGENCE.md per il lavoro sulle serie dei giocatori.
 
 Non limitarsi a riassumere la roadmap: dopo aver verificato repository e sorgenti, iniziare l'implementazione per fasi, con priorità alla correlazione/ciclo di vita delle partite e alla consistenza/recupero del database. Procedere in incrementi verificabili, senza chiedere nuovamente informazioni già presenti qui.
 
-**Stato attuale: 0.1.3 è la versione installata e validata dall'utente. Il branch contiene l'incremento lifecycle con 32 test e CI verde, ma il nuovo JAR non è ancora stato installato/testato in game. Prossimo task: gestire la chiusura a INCOMPLETE al disconnect e poi progettare identità/correlazione basate su identificatori verificabili.**
+**Stato attuale: 0.1.3 è la versione installata e validata dall'utente. Il branch contiene l'incremento lifecycle con 32 test e CI verde, ma il nuovo JAR non è ancora stato installato/testato in game. Player Streak Intelligence è specificata in PLAYER_STREAK_INTELLIGENCE.md ma non ancora implementata. Caso di ricerca: `selofy`, 14 sconfitte consecutive dichiarate nella stessa sessione contro 14 avversari differenti, fonte verbale UNVERIFIED; non inserire nel database o nel training. Prossimi task: lifecycle su disconnect, identità/correlazione verificabili, poi proiezione W/L e analyzer PSI dopo validazione della provenienza degli annunci BoxPvP.**

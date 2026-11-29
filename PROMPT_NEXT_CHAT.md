@@ -14,6 +14,7 @@ Non limitarti a riassumere o pianificare: devi **implementare concretamente tutt
   1. HANDOFF_NEXT_CHAT.md
   2. ROADMAP.md
   3. questo PROMPT_NEXT_CHAT.md
+  4. PLAYER_STREAK_INTELLIGENCE.md prima di implementare l'analisi delle serie dei giocatori
 - Poi verifica HEAD, tree, branch, PR, workflow e CI effettivi. Le informazioni documentali sono il punto di partenza, ma il repository e i sorgenti attuali sono la fonte di verità.
 - Non assumere che il codice sia rimasto invariato rispetto a commit precedenti.
 - Non creare un branch alternativo e non riscrivere la storia Git senza necessità e autorizzazione.
@@ -145,6 +146,9 @@ Porta CoinFlip Intelligence a una 1.0 completa. Implementa tutte le seguenti are
 
 ### FASE 6 — Statistiche, analisi e calibrazione
 
+- Implementa Player Streak Intelligence seguendo PLAYER_STREAK_INTELLIGENCE.md: proiezione WIN/LOSS separata da HEADS/TAILS, solo match completati verificati, identity/server/session scoping, unknown boundaries, esclusione dei duplicati cross-client e test negativi.
+- Il caso verbale di `selofy` (14 sconfitte dichiarate) resta UNVERIFIED e non può essere inserito in dati, fixtures positive o training.
+- Una losing streak non aumenta la probabilità del prossimo fair independent CoinFlip.
 - Separa player_choice, outcome, winner, stake, pot, payout, fee e net_profit.
 - Campi sconosciuti restano NULL.
 - Statistiche per player, opponent, stake, plugin, sessione.
@@ -248,6 +252,7 @@ Dichiara la 1.0 completata solo quando:
 - GUI/telemetria usa solo informazioni visibili al client;
 - JSON/CSV conservano gli unknown;
 - statistiche usano esclusivamente outcomes verificati e valutazione temporale;
+- Player Streak Intelligence usa solo W/L verificati, identità e match non ambigui, con campioni e scope dichiarati;
 - HUD e bankroll persistono e sono testati;
 - clean test build e CI dell'ultimo SHA verdi;
 - test client reale Minecraft 26.1/Java 25 completato;
@@ -262,4 +267,4 @@ Dopo aver letto i documenti e verificato GitHub:
 - scegli e implementa il primo task concreto, senza richiedere nuovamente dati già contenuti nell'handoff;
 - non modificare database utente, target Minecraft, Java, /cf o stato merge della PR.
 
-L'obiettivo non è un'altra pianificazione: è portare realmente CoinFlip Intelligence alla 1.0 con integrità dei dati, prove automatiche e validazione runtime.
+L'obiettivo non è un'altra pianificazione: è portare realmente CoinFlip Intelligence alla 1.0 con integrità dei dati, prove automatiche e validazione runtime. Per PSI seguire obbligatoriamente PLAYER_STREAK_INTELLIGENCE.md e non usare l'aneddoto di selofy come dato verificato.

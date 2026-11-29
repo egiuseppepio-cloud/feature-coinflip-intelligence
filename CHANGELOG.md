@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Specify Player Streak Intelligence as a separate player-level WIN/LOSS projection; keep HEADS/TAILS results distinct.
+- Require verified server announcements, explicit participants/winner, canonical match identity, and observer-session scope; exclude verbal/chat-only claims and unresolved cross-client sightings.
+- Document the `selofy` 14-loss report as UNVERIFIED context only, not a database record, training datum, or fixture.
 - Record game lifecycle transitions in an additive SQLite audit table and include them in JSON exports.
 - Mark active games INCOMPLETE after 10 minutes without supported observations; inactivity never implies a win/loss or HEADS/TAILS result.
 - Persist lifecycle snapshots and transition audit atomically, including during legacy backfill.

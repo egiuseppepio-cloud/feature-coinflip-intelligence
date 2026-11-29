@@ -268,6 +268,20 @@ Non derivare un campo dall'altro senza una regola documentata e testata.
 - Se il server non comunica outcome HEADS/TAILS, le analisi direzionali rimangono non disponibili/neutral.
 - Non affermare di prevedere un RNG indipendente ed equo senza evidenza statistica robusta.
 
+### 5.4 Player Streak Intelligence
+
+Specifiche complete: [PLAYER_STREAK_INTELLIGENCE.md](PLAYER_STREAK_INTELLIGENCE.md).
+
+- Analizzare streak WIN/LOSS separatamente dagli outcome HEADS/TAILS.
+- Contare solo partite COMPLETED con vincitore e due partecipanti espliciti, parser/provenienza verificati e identità non ambigua.
+- Escludere chat non verificata, dichiarazioni verbali, partite incomplete, duplicati e osservazioni cross-sessione non riconciliate.
+- Normalizzare nickname per server; non unire lo stesso nickname su server differenti.
+- Produrre current/longest streak, W/L, avversari distinti, sample size, unknown boundaries e copertura delle evidenze.
+- Un risultato UNKNOWN di un partecipante noto interrompe la sequenza; non è una sconfitta e non può essere saltato per creare una serie artificiale.
+- Il report di 14 sconfitte attribuito a `selofy` nella stessa sessione contro 14 avversari è un aneddoto verbale UNVERIFIED: non entra in games/results/players, training, fixture positiva o previsioni.
+- La probabilità `2^-14 = 1/16.384 = 0,0061035%` è soltanto il riferimento per una sequenza prefissata di 14 lanci equi e indipendenti; non è un p-value post-hoc né un vantaggio sul prossimo lancio.
+- Prima della UI: validare il messaggio di vittoria BoxPvP, realizzare il modello derivato `PlayerGameResult` e un analyzer puro con test negativi.
+
 ## FASE 6 — HUD configurabile e dashboard
 
 - Toggle HUD.
@@ -364,6 +378,20 @@ Aggiungere test automatici e fixture per:
 33. Importi con K/M/decimali/locale.
 34. Più profili plugin e fixture negative.
 35. Database grande, performance e chiusura pulita.
+36. PSI: 14 risultati WIN/LOSS verificati e ordinati nello stesso observer session.
+37. PSI: win/loss interrompono correttamente la serie opposta.
+38. PSI: UNKNOWN di partecipante noto interrompe la serie senza contarlo come loss.
+39. PSI: evidenza verbale/chat non verificata esclusa.
+40. PSI: annunci server ammessi solo da profilo/provenienza verificati.
+41. PSI: nickname case-insensitive e identità separate per server fingerprint.
+42. PSI: stessa partita osservata da tre client non viene triplicata.
+43. PSI: sessioni diverse non vengono unite senza canonical match identity.
+44. PSI: timestamp insufficienti non creano un ordine inventato.
+45. PSI: HEADS/TAILS NULL non impedisce W/L espliciti, ma resta NULL.
+46. PSI: incomplete/cancelled/non-terminal non diventano win/loss.
+47. PSI: denominatori, unknown boundary e distinti avversari corretti.
+48. PSI: calcolo di 2^-14 e spiegazione del selection bias.
+49. PSI: nessuna influenza sulla baseline del prossimo fair independent flip.
 
 Aggiungere test ulteriori quando il codice lo richiede. I 29 test CI della 0.1.3 sono il punto di partenza, non il traguardo.
 
@@ -392,10 +420,11 @@ Una fase è completata solo quando:
 5. Stati incompleti e audit trail.
 6. Parser plugin verificati e catalogo comandi.
 7. Telemetria GUI avanzata.
-8. Modello statistico, walk-forward e calibrazione.
-9. HUD configurabile.
-10. Bankroll Manager.
-11. Hardening, documentazione e release 1.0.
+8. Player Streak Intelligence: proiezione W/L verificata e analyzer puro.
+9. Modello statistico, walk-forward e calibrazione.
+10. HUD configurabile.
+11. Bankroll Manager.
+12. Hardening, documentazione e release 1.0.
 
 Le fasi possono avere piccoli sotto-rilasci. Non comprimere tutto in un unico cambiamento difficile da validare.
 

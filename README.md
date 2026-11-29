@@ -45,4 +45,4 @@ Commands: `/coinflipintel stats`, `/coinflipintel prediction`, `/coinflipintel p
 ## Important limitations
 The client cannot read hidden server-side plugin state, RNG seeds, private inventories or data never sent to it. This baseline does not hook arbitrary raw packets or sounds. GUI collection is limited to visible screen titles. Profile matching remains UNKNOWN until real signatures are documented and added. Past outcomes do not make an independent fair RNG predictable.
 
-See `ARCHITECTURE.md`, `STATISTICAL_METHODS.md`, and `PRIVACY.md`.
+See `ARCHITECTURE.md`, `STATISTICAL_METHODS.md`, `PRIVACY.md`, and [PLAYER_STREAK_INTELLIGENCE.md](PLAYER_STREAK_INTELLIGENCE.md).
