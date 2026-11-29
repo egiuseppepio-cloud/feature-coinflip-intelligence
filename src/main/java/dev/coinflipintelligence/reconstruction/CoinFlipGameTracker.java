@@ -2,6 +2,7 @@ package dev.coinflipintelligence.reconstruction;
 
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.GameState;
+import dev.coinflipintelligence.model.GameStateTransition;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
