@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
 import dev.coinflipintelligence.model.TelemetryEvent;
+import dev.coinflipintelligence.model.StoredTelemetryEvent;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -99,6 +100,27 @@ public final class TelemetryStore implements AutoCloseable {
             statement.setString(6, event.payload());
             statement.executeUpdate();
         }
+    }
+
+
+    public synchronized List<StoredTelemetryEvent> loadEventsForReconstruction() throws SQLException {
+        List<StoredTelemetryEvent> events = new ArrayList<>();
+        String sql = "SELECT event_key,session_id,observed_at,source,event_type,payload FROM events "
+                + "ORDER BY observed_at,event_key";
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(sql)) {
+            while (result.next()) {
+                TelemetryEvent event = new TelemetryEvent(
+                        result.getString("event_key"),
+                        result.getLong("observed_at"),
+                        result.getString("source"),
+                        result.getString("event_type"),
+                        result.getString("payload")
+                );
+                events.add(new StoredTelemetryEvent(result.getString("session_id"), event));
+            }
+        }
+        return events;
     }
 
     public synchronized void saveGame(CoinFlipGame game) throws SQLException {

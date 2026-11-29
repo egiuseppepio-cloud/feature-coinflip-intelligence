@@ -3,6 +3,8 @@ package dev.coinflipintelligence.storage;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
 import dev.coinflipintelligence.model.TelemetryEvent;
+import dev.coinflipintelligence.reconstruction.CoinFlipHistoryRebuilder;
+import dev.coinflipintelligence.reconstruction.CoinFlipGameTracker;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -54,6 +56,38 @@ class TelemetryStoreTest {
             assertEquals(1, store.countResults());
             assertArrayEquals(new long[]{1, 0}, store.outcomeCounts());
             assertTrue(Files.readString(store.exportCsv(temp.resolve("result.csv"))).contains("HEADS"));
+        }
+    }
+
+
+    @Test
+    void backfillsLegacyTelemetryOnceWithoutGuessingCoinSide() throws Exception {
+        try (TelemetryStore store = new TelemetryStore(temp.resolve("backfill.sqlite"))) {
+            String session = store.startSession("local-test");
+            store.saveEvent(session, new TelemetryEvent(
+                    "legacy-1", 100L, "game", "COINFLIP_TEXT",
+                    "COINFLIP ▶ You have successfully created a coinflip for $1k."
+            ));
+            store.saveEvent(session, new TelemetryEvent(
+                    "legacy-2", 200L, "screen", "COINFLIP_TEXT",
+                    "CoinFlip GUI: Coinflips - Spinning...."
+            ));
+            store.saveEvent(session, new TelemetryEvent(
+                    "legacy-3", 300L, "game", "COINFLIP_TEXT",
+                    "COINFLIP ▶ ImNotStryker has won a coinflip of $200k against selofy!"
+            ));
+
+            CoinFlipGameTracker tracker = new CoinFlipGameTracker();
+            assertEquals(2L, CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker));
+            assertEquals(2L, store.countGames());
+            assertEquals(0L, store.countResults());
+            String csv = Files.readString(store.exportCsv(temp.resolve("backfill.csv")));
+            assertTrue(csv.contains("$1K"));
+            assertTrue(csv.contains("ImNotStryker"));
+            assertTrue(csv.contains("selofy"));
+
+            assertEquals(0L, CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker));
+            assertEquals(2L, store.countGames());
         }
     }
 

@@ -4,6 +4,7 @@ import dev.coinflipintelligence.fingerprint.PluginFingerprintEngine;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
 import dev.coinflipintelligence.model.TelemetryEvent;
+import dev.coinflipintelligence.reconstruction.CoinFlipHistoryRebuilder;
 import dev.coinflipintelligence.reconstruction.CoinFlipGameTracker;
 import dev.coinflipintelligence.stats.PredictionEngine;
 import dev.coinflipintelligence.stats.PredictionReport;
@@ -31,6 +32,11 @@ public final class CoinFlipRuntime {
     public CoinFlipRuntime(Path configDirectory) throws IOException, SQLException {
         this.configDirectory = configDirectory;
         this.store = new TelemetryStore(configDirectory.resolve("history.sqlite"));
+        long rebuiltGames = CoinFlipHistoryRebuilder.rebuildIfEmpty(store, tracker);
+        if (rebuiltGames > 0) {
+            dev.coinflipintelligence.CoinFlipIntelligenceClient.LOGGER.info(
+                    "Reconstructed {} historical CoinFlip games from retained telemetry", rebuiltGames);
+        }
     }
 
     private CoinFlipRuntime() {
