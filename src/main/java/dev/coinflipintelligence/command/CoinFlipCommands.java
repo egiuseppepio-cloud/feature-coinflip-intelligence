@@ -7,13 +7,15 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 
 public final class CoinFlipCommands {
+    private static final String ROOT = "coinflipintel";
+
     private CoinFlipCommands() {}
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CoinFlipRuntime runtime) {
-        dispatcher.register(ClientCommands.literal("cf")
+        dispatcher.register(ClientCommands.literal(ROOT)
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal(
-                            "CoinFlip Intelligence 26.1 | /cf stats | /cf prediction | /cf plugin | /cf history | /cf hud | /cf export | /cf reset"));
+                            "CoinFlip Intelligence 26.1 | /coinflipintel stats | /coinflipintel prediction | /coinflipintel plugin | /coinflipintel history | /coinflipintel hud | /coinflipintel export | /coinflipintel reset"));
                     return 1;
                 })
                 .then(ClientCommands.literal("stats").executes(context -> {
