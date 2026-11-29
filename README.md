@@ -15,7 +15,8 @@ Client-side Fabric mod for **Minecraft Java Edition 26.1 exactly**. This target 
 Minecraft 26.1 is unobfuscated; this project uses the game classes as shipped and does not apply Yarn/intermediary mappings.
 
 ## Implemented
-- Fabric client initializer, HUD overlay and local `/cf` commands.
+- Fabric client initializer, HUD overlay and local `/coinflipintel` commands.
+- The mod command root is intentionally distinct from the common server-side `/cf` command, so the server's `/cf` remains available.
 - Focused chat/game-message collection for CoinFlip-related text.
 - Conservative game-state reconstruction and HEADS/TAILS/TESTA/CROCE outcome recognition.
 - SQLite history under `.minecraft/config/coinflip-intelligence/`.
@@ -37,9 +38,9 @@ The JAR is produced in `build/libs/`. GitHub Actions uploads the build artifact 
 1. Install Fabric Loader for Minecraft **26.1**.
 2. Launch the Fabric 26.1 profile once.
 3. Put `coinflip-intelligence-*.jar` in the instance `mods` directory.
-4. Launch and use `/cf`.
+4. Launch and use `/coinflipintel`.
 
-Commands: `/cf stats`, `/cf prediction`, `/cf plugin`, `/cf history`, `/cf hud`, `/cf export`, `/cf reset`.
+Commands: `/coinflipintel stats`, `/coinflipintel prediction`, `/coinflipintel plugin`, `/coinflipintel history`, `/coinflipintel hud`, `/coinflipintel export`, `/coinflipintel reset`.
 
 ## Important limitations
 The client cannot read hidden server-side plugin state, RNG seeds, private inventories or data never sent to it. This baseline does not hook arbitrary raw packets or sounds. GUI collection is limited to visible screen titles. Profile matching remains UNKNOWN until real signatures are documented and added. Past outcomes do not make an independent fair RNG predictable.
