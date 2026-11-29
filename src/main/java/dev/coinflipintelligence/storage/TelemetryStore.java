@@ -264,6 +264,56 @@ public final class TelemetryStore implements AutoCloseable {
         }
     }
 
+    /**
+     * Returns only terminal winner announcements observed through the client GAME
+     * message channel in the selected local connection session. Chat-originated,
+     * incomplete and ambiguous records are intentionally excluded from PSI.
+     */
+    public synchronized List<CoinFlipGame> loadCompletedGamesForSession(String sessionId) throws SQLException {
+        if (sessionId == null || sessionId.isBlank()) return List.of();
+        List<CoinFlipGame> games = new ArrayList<>();
+        String sql = "SELECT game_id,session_id,state,started_at,ended_at,source,amount,creator,winner,opponent,outcome,last_observed_at,event_count "
+                + "FROM games WHERE session_id=? AND state='COMPLETED' AND lower(source)='game' "
+                + "AND winner IS NOT NULL AND trim(winner)<>'' AND opponent IS NOT NULL AND trim(opponent)<>'' "
+                + "ORDER BY COALESCE(ended_at,last_observed_at),game_id";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, sessionId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    long ended = result.getLong("ended_at");
+                    Long endedAt = result.wasNull() ? null : ended;
+                    games.add(new CoinFlipGame(
+                            result.getString("game_id"), result.getString("session_id"),
+                            result.getString("state"), result.getLong("started_at"), endedAt,
+                            result.getString("source"), result.getString("amount"),
+                            result.getString("creator"), result.getString("winner"),
+                            result.getString("opponent"), result.getString("outcome"),
+                            result.getLong("last_observed_at"), result.getInt("event_count")));
+                }
+            }
+        }
+        return List.copyOf(games);
+    }
+
+    public synchronized List<String> loadPlayerNamesForSession(String sessionId) throws SQLException {
+        if (sessionId == null || sessionId.isBlank()) return List.of();
+        Map<String, String> names = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        String sql = "SELECT winner,opponent FROM games WHERE session_id=? AND state='COMPLETED' "
+                + "AND lower(source)='game' AND winner IS NOT NULL AND opponent IS NOT NULL";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, sessionId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    String winner = result.getString("winner");
+                    String opponent = result.getString("opponent");
+                    if (winner != null && !winner.isBlank()) names.putIfAbsent(winner, winner);
+                    if (opponent != null && !opponent.isBlank()) names.putIfAbsent(opponent, opponent);
+                }
+            }
+        }
+        return List.copyOf(names.values());
+    }
+
     public synchronized long countEvents() throws SQLException { return count("events"); }
     public synchronized long countResults() throws SQLException { return count("results"); }
     public synchronized long countGames() throws SQLException { return count("games"); }

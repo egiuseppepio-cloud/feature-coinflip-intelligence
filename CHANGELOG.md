@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Add session-scoped Player Streak Intelligence commands: `/coinflipintel players` and `/coinflipintel player <nickname>`.
+- Derive W/L records only from completed winner announcements received through the client GAME message channel; exclude chat-source, incomplete and ambiguous records.
+- Add a deterministic player streak analyzer with case-insensitive names, per-game deduplication, opponent counts and timestamp-order warnings.
 - Specify Player Streak Intelligence as a separate player-level WIN/LOSS projection; keep HEADS/TAILS results distinct.
 - Require verified server announcements, explicit participants/winner, canonical match identity, and observer-session scope; exclude verbal/chat-only claims and unresolved cross-client sightings.
 - Document the `selofy` 14-loss report as UNVERIFIED context only, not a database record, training datum, or fixture.

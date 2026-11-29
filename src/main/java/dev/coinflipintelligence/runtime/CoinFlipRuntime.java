@@ -3,6 +3,7 @@ package dev.coinflipintelligence.runtime;
 import dev.coinflipintelligence.fingerprint.PluginFingerprintEngine;
 import dev.coinflipintelligence.model.CoinFlipGame;
 import dev.coinflipintelligence.model.CoinFlipOutcome;
+import dev.coinflipintelligence.stats.PlayerStreakAnalyzer;
 import dev.coinflipintelligence.model.GameStateTransition;
 import dev.coinflipintelligence.model.TelemetryEvent;
 import dev.coinflipintelligence.reconstruction.CoinFlipHistoryRebuilder;
@@ -162,6 +163,34 @@ public final class CoinFlipRuntime {
         pendingLifecycleGames.clear();
         tracker.clearPendingTransitions();
     }
+
+    public String playerStreakSummary(String nickname) {
+        if (store == null) return "PSI non disponibile: storage non inizializzato.";
+        if (sessionId == null) return "PSI: entra in un server e riprova. Le serie sono separate per sessione.";
+        if (nickname == null || nickname.isBlank()) return "Inserisci un nickname Minecraft valido.";
+        try {
+            PlayerStreakAnalyzer.Report report = new PlayerStreakAnalyzer().analyze(
+                    store.loadCompletedGamesForSession(sessionId), sessionId, nickname);
+            return report.toItalianSummary();
+        } catch (SQLException exception) {
+            return "PSI non disponibile: " + exception.getMessage();
+        }
+    }
+
+    public String playersSummary() {
+        if (store == null) return "PSI non disponibile: storage non inizializzato.";
+        if (sessionId == null) return "PSI: entra in un server per vedere i giocatori della sessione.";
+        try {
+            List<String> names = store.loadPlayerNamesForSession(sessionId);
+            if (names.isEmpty()) return "PSI: nessun risultato candidato dal canale GAME in questa sessione.";
+            return "Giocatori osservati in questa sessione (" + names.size() + "): "
+                    + String.join(", ", names) + ". Usa /coinflipintel player <nickname>.";
+        } catch (SQLException exception) {
+            return "Elenco giocatori non disponibile: " + exception.getMessage();
+        }
+    }
+
+    public String currentSessionId() { return sessionId; }
 
     public boolean isHudVisible() { return hudVisible; }
     public boolean toggleHud() { hudVisible = !hudVisible; return hudVisible; }

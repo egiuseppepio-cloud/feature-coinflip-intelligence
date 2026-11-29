@@ -1,6 +1,7 @@
 package dev.coinflipintelligence.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.coinflipintelligence.runtime.CoinFlipRuntime;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -15,13 +16,23 @@ public final class CoinFlipCommands {
         dispatcher.register(ClientCommands.literal(ROOT)
                 .executes(context -> {
                     context.getSource().sendFeedback(Component.literal(
-                            "CoinFlip Intelligence 26.1 | /coinflipintel stats | /coinflipintel prediction | /coinflipintel plugin | /coinflipintel history | /coinflipintel hud | /coinflipintel export | /coinflipintel reset"));
+                            "CoinFlip Intelligence 26.1 | /coinflipintel stats | /coinflipintel prediction | /coinflipintel plugin | /coinflipintel history | /coinflipintel hud | /coinflipintel export | /coinflipintel reset | /coinflipintel players | /coinflipintel player <nickname>"));
                     return 1;
                 })
                 .then(ClientCommands.literal("stats").executes(context -> {
                     context.getSource().sendFeedback(Component.literal(runtime.statsSummary()));
                     return 1;
                 }))
+                .then(ClientCommands.literal("players").executes(context -> {
+                    context.getSource().sendFeedback(Component.literal(runtime.playersSummary()));
+                    return 1;
+                }))
+                .then(ClientCommands.literal("player")
+                        .then(ClientCommands.argument("nickname", StringArgumentType.word()).executes(context -> {
+                            String nickname = StringArgumentType.getString(context, "nickname");
+                            context.getSource().sendFeedback(Component.literal(runtime.playerStreakSummary(nickname)));
+                            return 1;
+                        })))
                 .then(ClientCommands.literal("prediction").executes(context -> {
                     context.getSource().sendFeedback(Component.literal(runtime.createPrediction()));
                     return 1;
