@@ -27,3 +27,6 @@ The database is `.minecraft/config/coinflip-intelligence/history.sqlite`. Export
 
 ## Build
 Use JDK 25 and Gradle 9.4.0: `gradle clean test build`. The mod metadata deliberately targets Minecraft `26.1` exactly.
+
+## Upgrade to 0.1.1
+The existing `history.sqlite` database is migrated automatically when the mod starts; do not delete it. CSV exports now list reconstructed games even when the server announcement does not expose a HEADS/TAILS outcome. Those rows keep the outcome empty and are excluded from directional statistics until the side is explicitly observed.
